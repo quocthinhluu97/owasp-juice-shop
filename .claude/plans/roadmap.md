@@ -58,7 +58,7 @@ Goal: the image builds in CI and nothing else happens.
 4. ☐ Open `http://localhost:3000` in the Windows browser and click around **(you)**. Then `docker stop juice`.
 5. ✅ Write `.github/workflows/security.yml` (checkout@v7, plus `timeout-minutes: 30` brought forward from phase 9): triggers `push` to `main` and `pull_request`; `permissions: {}`, with job `build` given `contents: read`; on `ubuntu-24.04`, checkout then `docker build`. Actions stay on version tags for now; hardening is deliberately left for phase 9 so Checkov has something to find in phase 5.
 6. ✅ `code-reviewer` reviewed it (no defects); `layout.md` updated; committed.
-7. ✅ Repo `quocthinhluu97/owasp-juice-shop`, pushed over HTTPS. Created public by mistake, switched to **private** on 2026-10-02: from phase 2 on, report artifacts would be downloadable by anyone. Trade-off: push protection and code scanning need GitHub Advanced Security on private repos, so they're unavailable; triage stays the only gate. Original step: create an empty **private** GitHub repo (no README or licence); tell Claude the URL and whether you push over HTTPS or SSH **(you)**.
+7. ✅ Repo `quocthinhluu97/owasp-juice-shop`, pushed over HTTPS. Created public by mistake, switched to **private** on 2026-10-02: from phase 2 on, report artifacts would be downloadable by anyone. Trade-off: push protection and code scanning need GitHub Advanced Security on private repos, so they're unavailable; triage stays the only gate. **Made public again on 2026-10-24** (phase 8 D14): branch protection with required status checks needs a public repo on GitHub Free. Before switching: fork-PR workflows set to require approval for external contributors; the Gitleaks artifact holds only sha256 hashes of Juice Shop's deliberate fakes. Code scanning and push protection are now available (phase 9). Original step: create an empty **private** GitHub repo (no README or licence); tell Claude the URL and whether you push over HTTPS or SSH **(you)**.
 8. ✅ Pushed `main` (`7ec515a`). Original step: push. If push protection blocks the push because of Juice Shop's deliberate fake secrets, check each flagged item and allow it as "used in tests / false positive". Don't rewrite history **(you)**.
 9. ✅ Green `security` run on `main` (~1m40s), checked in the Actions tab. Original step: the Actions tab shows a green `security.yml` run whose log contains only checkout and docker build **(you)**.
 
@@ -157,7 +157,7 @@ Goal: one Python script decides pass or fail, using `gating-policy.md` and `tria
 10. ✅ Output: stdout summary plus `$GITHUB_STEP_SUMMARY`; `reports/triage.json`. Exit code 0 pass / 1 gate failed / 2 script error; never 0 on a parse error.
 11. ✅ CI job `triage`: `needs:` every scan job, downloads their artifacts, the only job that can fail the build.
 12. ✅ `code-reviewer` reviews; PR; merge. (review clean 2026-10-18; merge pending)
-13. ☐ Make `triage` a required status check on `main` in GitHub branch protection **(you)**. → moved to phase 8
+13. ➜ Make `triage` a required status check on `main` in GitHub branch protection **(you)**. → moved to phase 8
 
 **Expected:** the build goes red on the first run. That's the point. Read why, then go to phase 8 or add waivers with real reasons.
 
@@ -172,7 +172,7 @@ Candidates (final picks once the phases above have real data):
 3. ✅ **Code fix** (Semgrep): one real `ERROR` in `routes/` or `lib/`, which may break the matching Juice Shop challenge (note it). — F4 67b938a (search.ts).
 4. ✅ **Security header** (ZAP): e.g. a Content-Security-Policy or a missing header, set in the Express setup. — F5 89fc740 (CSP, incl. socket.io).
 5. ☐ Optional: make a failed server compile fail the build (the `|| cd .` in `postinstall`). — not done (out of scope, D15; phase 9 candidate).
-6. ☐ Make `triage` a required status check on `main` (moved from phase 7 step 15) **(you)**. — after the repo goes public (plan D14, step 8b).
+6. ✅ `triage` is a required status check on `main` (2026-10-24, ruleset: require status checks incl. up-to-date branches; direct pushes and force pushes blocked). Repo public since 2026-10-24 (plan D14, step 8b).
 
 For each: re-run the scanner and show the finding is gone; triage should report it resolved.
 
