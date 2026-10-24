@@ -15,7 +15,7 @@ Status: ✅ done · ▶ in progress · ☐ not started
 | 5 | Checkov: Dockerfile and workflow misconfiguration | ✅ |
 | 6 | ZAP baseline: passive scan of the running app | ✅ |
 | 7 | Triage script: one pass/fail decision | ✅ |
-| 8 | Fix a few findings | ▶ |
+| 8 | Fix a few findings | ✅ |
 | 9 | Lock down the pipeline | ☐ |
 
 ---
@@ -161,18 +161,18 @@ Goal: one Python script decides pass or fail, using `gating-policy.md` and `tria
 
 **Expected:** the build goes red on the first run. That's the point. Read why, then go to phase 8 or add waivers with real reasons.
 
-## Phase 8: Fix a few findings ▶
-Plan: [phase-8-fixes.md](phase-8-fixes.md) — approved 2026-10-24
+## Phase 8: Fix a few findings ✅
+Plan: [phase-8-fixes.md](phase-8-fixes.md) — approved 2026-10-24; done 2026-10-24 (CI green; merge pending)
 
 Goal: about 4 fixes that each teach something different. Each gets its own commit, a note in `docs/findings/` (finding, why it mattered, fix, proof the scanner no longer reports it), and an entry under "Local changes" in `app/VENDORED.md`.
 
 Candidates (final picks once the phases above have real data):
-1. ☐ **Dependency bump** (Trivy): a High/Critical CVE with a fix available in a production dependency.
-2. ☐ **Dockerfile hardening** (Checkov/Trivy): pin the base images by digest; tighten `.dockerignore` so tests and docs stay out of the image; maybe add a `HEALTHCHECK`.
-3. ☐ **Code fix** (Semgrep): one real `ERROR` in `routes/` or `lib/`, which may break the matching Juice Shop challenge (note it).
-4. ☐ **Security header** (ZAP): e.g. a Content-Security-Policy or a missing header, set in the Express setup.
-5. ☐ Optional: make a failed server compile fail the build (the `|| cd .` in `postinstall`).
-6. ☐ Make `triage` a required status check on `main` (moved from phase 7 step 15) **(you)**.
+1. ✅ **Dependency bump** (Trivy): a High/Critical CVE with a fix available in a production dependency. — F1 1a76b3c (+ F2b 595c508, F2c f2cdc6b, F2d a894857).
+2. ✅ **Dockerfile hardening** (Checkov/Trivy): pin the base images by digest; tighten `.dockerignore` so tests and docs stay out of the image; maybe add a `HEALTHCHECK`. — F2 7021930 (npm ci) and F3 fc528b7 (base images pinned by digest; .dockerignore and HEALTHCHECK not done, D15).
+3. ✅ **Code fix** (Semgrep): one real `ERROR` in `routes/` or `lib/`, which may break the matching Juice Shop challenge (note it). — F4 67b938a (search.ts).
+4. ✅ **Security header** (ZAP): e.g. a Content-Security-Policy or a missing header, set in the Express setup. — F5 89fc740 (CSP, incl. socket.io).
+5. ☐ Optional: make a failed server compile fail the build (the `|| cd .` in `postinstall`). — not done (out of scope, D15; phase 9 candidate).
+6. ☐ Make `triage` a required status check on `main` (moved from phase 7 step 15) **(you)**. — after the repo goes public (plan D14, step 8b).
 
 For each: re-run the scanner and show the finding is gone; triage should report it resolved.
 
@@ -201,5 +201,5 @@ Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), 
 | Phase 2 | What to do if a hit looks like a real secret (rotate it, even here). |
 | Phase 5 | The exact list of high-impact Checkov check IDs for gating rule 5. — **decided:** see `gating-policy.md` rule 5 |
 | Phase 6 | Which ZAP rules are FAIL. |
-| Phase 8 | Which ~4 findings to fix. |
+| Phase 8 | Which ~4 findings to fix. — **decided:** see phase-8-fixes.md |
 | Phase 9 | Whether to do the OIDC publish step at all. |

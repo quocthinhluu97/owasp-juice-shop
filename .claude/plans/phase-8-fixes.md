@@ -1,6 +1,6 @@
 # Phase 8: Fix a few findings
 
-Status: **Approved: 2026-10-24** · Branch: `phase-8-fixes` (from `main` after the phase 7 PR is merged) · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: **Approved: 2026-10-24** · Branch: `phase-8-fixes` (from `main` after the phase 7 PR is merged) · Pipeline: `.claude/rules/feature-pipeline.md` · Done 2026-10-24 (CI green; merge pending)
 
 ## Context
 
@@ -58,12 +58,19 @@ Out of scope, noted by review (phase 9 candidates): the installer's `npm install
    - Result: Commit 89fc740 (+ D16, D17 recorded in 331ade7). Served-HTML hash check OK; socket.io responses carry strict CSP/nosniff/DENY; browser render and clean console on `/` (other pages' functions not browser-checked, listed in `docs/findings/zap.md`); ZAP: 10038, 10020, 10021, 10055-4 gone; FAIL 2→1 (10028, waived); WARN 8→6; PASS 53→56.
 6. ✅ **D13**: ws waiver verification (grep the built frontend bundle; rewrite the waiver reason and set expiry 2027-01-16, or stop and re-plan); router re-waiver to 2027-01-16 with the D13 reason. No F6 commit.
    - Result: Commit ccfaea5. ws 8.18.0 verified absent from the built bundle (`3rdpartylicenses.txt` 111 packages, no ws; no ws-only strings); waiver reason rewritten, expiry 2027-01-16. @angular/router re-waived in 92ea4d7 (D13). No waiver expires 2026-11-30.
-7. ▶ Push; CI triage should **pass** (exit 0) or show only what's explained in the docs. Record the run id and the before/after blocking count in this plan.
-   - Result: local triage on the newest local report per scanner: Gate PASSED, 0 blocking (8 → 0). CI run pending (push and PR by the user).
+7. ✅ Push; CI triage should **pass** (exit 0) or show only what's explained in the docs. Record the run id and the before/after blocking count in this plan.
+   - Result: local triage on the newest local report per scanner: Gate PASSED, 0 blocking (8 → 0). First PR run (40068138288) red: 1 blocking, zod 4.4.3 CVE-2023-54404 in the frontend lockfile via @angular/forms (F2c had fixed only the root lockfile; the local "pass" had reused an fs scan from an older DB). Fixed in F2d a894857: scoped npm override `"@angular/forms": { "zod": "^4.6.6" }` (in-range update impossible: @angular/cli pins zod exactly). Next PR run (triage generated 2026-10-24T07:50Z): **Gate PASSED, exit 0, 0 blocking** (8 → 0 since phase 7), 67 waived, 0 expired, 0 warnings; KEV catalog 2026.10.23. F2d reviewed: clean.
 8. ✅ `code-reviewer` on the final state; fixes via `implementer`; re-review until clean. PR, merge **(you)**. D14 per decision.
-   - Result: round 1 found no code defects, 5 doc findings and follow-ups; fixed in c63cc7d. Round 2 clean after two wording nits (fixed in the same commit). Merge pending (user).
+   - Result: round 1 found no code defects, 5 doc findings and follow-ups; fixed in c63cc7d. Round 2 clean after two wording nits (fixed in the same commit). Merge pending (user). F2d (a894857) reviewed separately: clean.
 8b. **(you)** After the merge: make the repo public (check the D14 consequences first), then add `triage` as a required status check on `main`.
 9. Roadmap: phase 8 ✅; update `layout.md` if anything new was added.
+
+## Lessons
+
+1. A vulnerability-DB update invalidates every earlier scan, not only the one rerun — rescan the image and the lockfiles together.
+2. Matching the lockfile (`npm ci`) re-exposed findings that the dedupe drift had hidden.
+3. A scanner can report a pattern fixed while the feature breaks (upstream's `LIKE '%:criteria%'`).
+4. Middleware-based headers miss response paths that bypass the framework (socket.io), and a per-site waiver would have hidden that.
 
 ## Done when
 
