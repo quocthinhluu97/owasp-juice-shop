@@ -150,14 +150,6 @@ Dependencies stay at their 2026-08 versions until deliberately updated (a phase 
   register as solved; `/profile` keeps the CSP-bypass challenge's own policy. See
   `docs/findings/zap.md` (F5).
 
-### Changed: upgrade error listener for CVE-2026-137200 (trivy drift 2026-12, D5)
-
-- `lib/startup/registerWebsocketEvents.ts`: `server.on('upgrade')` attaches an `error` handler to each
-  upgrade socket. Partial mitigation (GHSA-v775-f652-7rv6): an upgrade request to a non-Engine.IO path,
-  followed by an early disconnect, otherwise crashes the process with an unhandled ECONNRESET. The
-  finding stays in the report and is waived until 2027-01-16 (`triage/waivers.yaml`); the real fix is
-  engine.io >= 6.6.12 via socket.io 4, deferred (phase 8 D15).
-
 ### Changed: npm override for zod under @angular/forms (phase 8, F2d)
 
 - `frontend/package.json` `overrides`: added `"@angular/forms": { "zod": "^4.6.6" }`;
@@ -165,3 +157,69 @@ Dependencies stay at their 2026-08 versions until deliberately updated (a phase 
 - Why: zod 4.4.3 CVE-2023-54404 (High) gated via `@angular/forms`; `@angular/cli` pins zod exactly,
   so no in-range update could fix it. The CLI's own 4.4.3 copy stays (build stage only). See
   `docs/findings/trivy.md` (F2d).
+
+### Changed: base images bumped (trivy drift 2026-12, D1)
+
+- `app/Dockerfile`, installer: `node:24.22.1-trixie@sha256:016f604a…1011d3` →
+  `node:24.24.0-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d`.
+- `app/Dockerfile`, runtime: `gcr.io/distroless/nodejs24-debian13:nonroot@sha256:cb606325…6fb9f8` →
+  `gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe`.
+- Why: five OS-package CVEs in the image (libc6, libssl3t64, libzstd1, zlib1g) are fixed in the newer
+  runtime. The installer and runtime both stay on Node 24.24.0. See `docs/findings/trivy.md` (trivy
+  drift 2026-12, group A). Commit c919516.
+
+### Changed: cross-spawn in both lockfiles (trivy drift 2026-12, D2)
+
+- `app/package-lock.json` and `app/frontend/package-lock.json`: cross-spawn 7.0.6 → 7.1.2 (in range),
+  nothing else. Run in the pinned `node:24.24.0-trixie` container with `--ignore-scripts`, in each
+  directory:
+
+  ```bash
+  npm update cross-spawn --package-lock-only --ignore-scripts --no-audit --no-fund
+  ```
+
+- Why: CVE-2026-137199 (Critical) and two others. They are Windows-only, but the in-range fix is cheap.
+  See `docs/findings/trivy.md` (group C). Commit 255c02c.
+
+### Changed: ai SDK family in the root lockfile (trivy drift 2026-12, D3)
+
+- `app/package-lock.json` only: ai 6.0.247 → 6.0.347, `@ai-sdk/openai-compatible` 2.0.65 → 2.0.96,
+  `@ai-sdk/gateway` 3.0.167 → 3.0.252, `@ai-sdk/provider-utils` 4.0.43 → 4.0.69,
+  `@ai-sdk/provider` 3.0.14 → 3.0.19, undici 5.29.0 → 6.29.2. `@fastify/busboy` 2.1.1 drops out (it
+  was undici 5's dependency). Nothing else changed.
+- Run in the pinned `node:24.24.0-trixie` container with `--ignore-scripts`:
+
+  ```bash
+  npm update ai @ai-sdk/openai-compatible --package-lock-only --ignore-scripts --no-audit --no-fund
+  ```
+
+- Why: undici 5.29.0 has CVE-2026-109383 and CVE-2026-87018, fixed only on undici 6+. The ai SDK
+  (used by `routes/chat.ts`) allows undici 6 in its newer releases. The diff is large; the user
+  accepted it. See `docs/findings/trivy.md` (group F). Commit 9d5d269.
+
+### Changed: ws overrides in both package.json files (trivy drift 2026-12, D4)
+
+- `app/package.json`: the first `overrides` key in this file, with `"engine.io": { "ws": "7.5.15" }`,
+  `"engine.io-client": { "ws": "7.5.15" }` and `"ethers": { "ws": "8.23.2" }`.
+- `app/frontend/package.json`: added `"@ethersproject/providers": { "ws": "8.23.2" }` and
+  `"engine.io-client": { "ws": "7.5.15" }` to the existing `overrides`.
+- Both lockfiles were then refreshed in each directory, with the pinned `node:24.24.0-trixie`
+  container and `--ignore-scripts`:
+
+  ```bash
+  npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+  ```
+
+  Result: ws 7.4.6 → 7.5.15 under engine.io and engine.io-client (both lockfiles), and the top-level
+  ws 8.21.0 (root) and 8.18.0 (frontend) → 8.23.2.
+- Why: CVE-2026-140009 on the engine.io copy, which is reachable before login. The same versions also
+  fix two ws advisories published 2026-12-09 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234). Each override
+  stays in the same major. See `docs/findings/trivy.md` (group D). Commit 25955cd.
+
+### Changed: upgrade error listener for CVE-2026-137200 (trivy drift 2026-12, D5)
+
+- `lib/startup/registerWebsocketEvents.ts`: `server.on('upgrade')` attaches an `error` handler to each
+  upgrade socket. Partial mitigation (GHSA-v775-f652-7rv6): an upgrade request to a non-Engine.IO path,
+  followed by an early disconnect, otherwise crashes the process with an unhandled ECONNRESET. The
+  finding stays in the report and is waived until 2027-01-16 (`triage/waivers.yaml`); the real fix is
+  engine.io >= 6.6.12 via socket.io 4, deferred (phase 8 D15). Commit f5a45f2.
