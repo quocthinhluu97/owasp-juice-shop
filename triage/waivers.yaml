@@ -76,6 +76,14 @@ waivers:
     reason: "Reachable before login, server-side only: socket.io 3.1.2 (lib/startup/registerWebsocketEvents.ts) receives every inbound packet through engine.io. Not deliberate. The fix (6.6.7) needs socket.io 3 -> 4 (major): socket.io pins engine.io ~4.1.0. Phase 8 candidate; re-judge at expiry."
     owner: quocthinhluu97
     expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-137200:engine.io:4.1.2"   # CVE-2026-137200 engine.io@4.1.2
+    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts). Partial mitigation only: an error handler on each upgrade socket (app/VENDORED.md, trivy drift D5) stops the crash from an early disconnect after a non-Engine.IO upgrade, but the finding stays. Not deliberate. The only fix is engine.io 6.6.12/6.6.13, which needs socket.io 3 -> 4 (major); socket.io pins engine.io ~4.1.0. Deferred (phase 8 D15); re-judge with the socket.io waivers on 2027-01-16 (triage run #21, plan trivy-drift-2026-12 D5)."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-144306:engine.io:4.1.2"   # CVE-2026-144306 engine.io@4.1.2
+    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts) buffers polling POST bodies without a bound (memory DoS). Not mitigated in app code. Not deliberate. The only fix is engine.io 6.6.12/6.6.13, which needs socket.io 3 -> 4 (major); socket.io pins engine.io ~4.1.0. Deferred (phase 8 D15); re-judge with the socket.io waivers on 2027-01-16 (triage run #21, plan trivy-drift-2026-12 D5)."
+    owner: quocthinhluu97
+    expires: 2027-01-16
   - fingerprint: "vuln:CVE-2020-15084:express-jwt:0.1.3"   # CVE-2020-15084 express-jwt@0.1.3
     reason: "Part of the deliberate JWT challenge chain: jsonwebtoken 0.1.0 (via express-jwt 0.1.3) and 0.4.0 are pinned upstream for the JWT forging challenges (docs/findings/trivy.md); bumping breaks them."
     owner: quocthinhluu97

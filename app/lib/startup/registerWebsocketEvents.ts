@@ -27,6 +27,13 @@ const registerWebsocketEvents = (server: any) => {
       res.setHeader('X-Frame-Options', 'DENY')
     }
   })
+  /* Partial mitigation for CVE-2026-137200 (GHSA-v775-f652-7rv6; phase trivy-drift D5; see app/VENDORED.md).
+     An upgrade request to a non-Engine.IO path followed by an early client disconnect raises an unhandled
+     ECONNRESET on the socket and crashes the process. An error handler on each upgrade socket stops the crash.
+     The finding stays: the real fix is engine.io >= 6.6.12 via socket.io 4, deferred (waived). */
+  server.on('upgrade', (_req: any, socket: any) => {
+    socket.on('error', () => { /* the client is gone; nothing to do */ })
+  })
   globalWithSocketIO.io = io
 
   io.on('connection', (socket: any) => {

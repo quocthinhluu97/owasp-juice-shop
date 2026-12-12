@@ -150,6 +150,14 @@ Dependencies stay at their 2026-08 versions until deliberately updated (a phase 
   register as solved; `/profile` keeps the CSP-bypass challenge's own policy. See
   `docs/findings/zap.md` (F5).
 
+### Changed: upgrade error listener for CVE-2026-137200 (trivy drift 2026-12, D5)
+
+- `lib/startup/registerWebsocketEvents.ts`: `server.on('upgrade')` attaches an `error` handler to each
+  upgrade socket. Partial mitigation (GHSA-v775-f652-7rv6): an upgrade request to a non-Engine.IO path,
+  followed by an early disconnect, otherwise crashes the process with an unhandled ECONNRESET. The
+  finding stays in the report and is waived until 2027-01-16 (`triage/waivers.yaml`); the real fix is
+  engine.io >= 6.6.12 via socket.io 4, deferred (phase 8 D15).
+
 ### Changed: npm override for zod under @angular/forms (phase 8, F2d)
 
 - `frontend/package.json` `overrides`: added `"@angular/forms": { "zod": "^4.6.6" }`;
