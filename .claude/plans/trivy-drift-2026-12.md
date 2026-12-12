@@ -28,7 +28,7 @@ Facts marked "re-verify" below are leads: confirm them in the step that uses the
 
 ## Decisions
 
-All decisions D1–D8 were made by the user on 2026-12-12 through questions. D9 is a workflow rule.
+All decisions D1–D8 were made by the user on 2026-12-12 through questions. D9 is a workflow rule. D10 was decided the same day, during S9.
 
 | # | Decision | Reason | Status |
 |---|---|---|---|
@@ -41,66 +41,69 @@ All decisions D1–D8 were made by the user on 2026-12-12 through questions. D9 
 | D7 | **Cooldown: accept and record the risk.** ws 7.5.15 and 8.23.2 and both base images were released 2026-12-09 (3 days old). cross-spawn 7.1.2 was released 2026-11-29. Record each release's age and the risk in the findings note (S10). | The user accepts them now, as phase 8 D3 did. | decided 2026-12-12 (user) |
 | D8 | **Fix the test_cli leak in this branch, in its own commit.** Pre-existing bug: `triage/tests/test_cli.py` `test_script_runs_as_a_file_from_the_repo_root` (~line 207) does not clear `GITHUB_STEP_SUMMARY`, so its subprocess writes "Triage: error (exit 2)" into the real CI step summary. Fix: `monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)`, or remove the variable from the env passed to the subprocess, whichever fits the test. Check: pytest passes. | Pre-existing bug, found while triaging run #21. | decided 2026-12-12 (user) |
 | D9 | One commit per step. The branch is created off `main` by the user. | Commit-per-step keeps each gate change reviewable and revertable. | decided 2026-12-12 (user) |
+| D10 | The ZAP waiver `dast:10028:http://juice:3000` is **kept** in S9, not removed. | It went stale because the ZAP Client Spider did not reach the open-redirect link in the last two CI runs (run #21 48967372969 and PR #9 run 48978502523). This is not a fix: `docs/findings/zap.md` says the redirect is deliberate and still present, and 10028 appears in every October CI ZAP report. Removing it would let rule 6 (10028 is FAIL) block an unrelated PR once the spider reaches the link again. Follow-up is in Out of scope. | decided 2026-12-12 (user, by question) |
 
 ## Steps
 
-0. **(you)** Create branch `trivy-drift-2026-12` off `main`.
+0. ✅ **(you)** Create branch `trivy-drift-2026-12` off `main`.
 
-1. **S1: D1 image bump.** Files: `app/Dockerfile` (lines 1 and 21).
+1. ✅ **S1: D1 image bump.** Files: `app/Dockerfile` (lines 1 and 21).
    - Re-verify both digests with `docker buildx imagetools inspect` (re-verify leads in D1), then edit both `FROM` lines.
    - Grep the repo for `24.22.1`, `016f604a` and `cb606325` in docs and rules (`app/VENDORED.md`, `local-scanning.md`, findings notes). Update the ones that describe current state. Leave historical records alone.
    - Check: image builds; smoke test returns HTTP 200 on `127.0.0.1`; `node --version` in the image is 24.24.0.
-   - Commit.
+   - Commit: `c919516`.
 
-2. **S2: D2 cross-spawn.** Files: root and frontend lockfiles.
+2. ✅ **S2: D2 cross-spawn.** Files: root and frontend lockfiles.
    - Run the D2 `npm update` command in the pinned installer container (D1), in both directories.
    - Check: the lockfile diff touches only cross-spawn (and nothing else); cross-spawn resolves to 7.1.2.
-   - Commit.
+   - Commit: `255c02c`.
 
-3. **S3: D3 ai family update.** Files: root lockfile.
+3. ✅ **S3: D3 ai family update.** Files: root lockfile.
    - Run the D3 `npm update` command in the installer container.
    - Check: the diff is limited to the ai family, undici and their dependencies, as in D3; `undici` resolves to 6.29.x.
-   - Commit.
+   - Commit: `9d5d269`.
 
-4. **S4: D4 ws overrides.** Files: `app/package.json`, `app/frontend/package.json` and both lockfiles.
+4. ✅ **S4: D4 ws overrides.** Files: `app/package.json`, `app/frontend/package.json` and both lockfiles.
    - Add the overrides in D4 (check first whether an `overrides` key exists in the root `package.json`), then run `npm install --package-lock-only --ignore-scripts` in each directory.
    - Check: `npm ls ws` (or reading the lockfile) shows no 7.4.x, 8.18.0 or 8.21.0 left in either lockfile.
-   - Commit.
+   - Commit: `25955cd`.
 
-5. **S5: D5 listener, `VENDORED.md` entry, and the two engine.io waivers.** Files: the `app/` file holding phase 8 D17's listener (`app/lib/startup/registerWebsocketEvents.ts` per phase 8 D17; the implementer confirms the location), `app/VENDORED.md`, `triage/waivers.yaml`.
+5. ✅ **S5: D5 listener, `VENDORED.md` entry, and the two engine.io waivers.** Files: the `app/` file holding phase 8 D17's listener (`app/lib/startup/registerWebsocketEvents.ts` per phase 8 D17; the implementer confirms the location), `app/VENDORED.md`, `triage/waivers.yaml`.
    - Add the `upgrade` error listener next to the D17 listener; add the "Local changes" entry; add the waivers for CVE-2026-137200 and CVE-2026-144306 until 2027-01-16 with the D5 reasons.
    - Check: the app starts (HTTP 200); socket.io still connects; the waiver entries parse (triage loads the file).
-   - Commit.
+   - Commit: `f5a45f2`.
 
-6. **S6: D6 waivers for groups B and G.** Files: `triage/waivers.yaml`.
+6. ✅ **S6: D6 waivers for groups B and G.** Files: `triage/waivers.yaml`.
    - Add the 14 waivers (13 tar rows, 1 decode-uri-component row) until 2027-01-16 with the D6 reasons, `owner` and `expires`, in the existing format.
    - Check: triage loads the file; no waiver is expired; the 14 fingerprints match the rows in the S8 scan.
-   - Commit.
+   - Commit: `5447dd6`.
 
-7. **S7: D8 test fix.** Files: `triage/tests/test_cli.py`.
+7. ✅ **S7: D8 test fix.** Files: `triage/tests/test_cli.py`.
    - Apply the D8 fix to `test_script_runs_as_a_file_from_the_repo_root`.
    - Check: pytest passes; running the test does not write to `$GITHUB_STEP_SUMMARY` (run with that variable set to a temp file and confirm it stays empty).
-   - Commit.
+   - Commit: `9428783`.
 
-8. **S8 (you): proof, as in phase 8.**
+8. ✅ **S8 (you): proof, as in phase 8.**
    1. Rebuild the image; `npm ci` must accept both lockfiles.
    2. Run the image-vs-lockfile comparison.
    3. Smoke test: HTTP 200, plus a socket.io connection still works.
    4. Fresh Trivy image **and** fs scans.
    5. Open the PR. CI triage must be green.
+   - Proof: CI run 48978502523 (PR #9, head 5447dd6): gate pass, 0 blocking, 75 waived, 0 expired.
    - Lesson from phase 8: DB drift invalidates old scans, so always rescan.
 
-9. **S9: remove stale waivers.** Files: `triage/waivers.yaml`.
+9. ✅ **S9: remove stale waivers.** Files: `triage/waivers.yaml`.
    - Remove the waivers that triage reports as stale on the S8 run, each with a written reason in the commit or note. Expected: the old ws 7.4.6, undici 5.29.0 and @fastify/busboy waivers. Also `dast:10028:http://juice:3000`, flagged stale on run #21.
    - Removing a waiver only tightens the gate. Confirm each one against the fresh reports first.
-   - Commit.
+   - Deviation (D10): 7 of 8 stale waivers removed, 76 waivers remain. `dast:10028:http://juice:3000` is kept, not removed (see D10).
+   - Commit: to be committed.
 
-10. **S10: docs.** Files: `docs/findings/trivy.md`, `app/VENDORED.md`.
+10. ✅ **S10: docs.** Files: `docs/findings/trivy.md`, `app/VENDORED.md`.
     - Add a new section to `docs/findings/trivy.md`: DB drift on 2026-12-12, run #21, the 7 groups (A–G) and what was done to each, the cooldown risk (D7) with each release's age, and before/after proof with run IDs.
     - Update `app/VENDORED.md` "Local changes" for every `app/` change: Dockerfile, both `package.json` and lockfile pairs, the listener.
-    - Commit.
+    - Commit: to be committed.
 
-11. **S11 (you): review and merge.** Claude runs `code-reviewer` on the final state and fixes what it finds (via `implementer`); the user merges the PR. Then the user rebases `phase-9-lockdown` onto `main` and pushes; phase 9 resumes at S2 (see [phase-9-lockdown.md](phase-9-lockdown.md)).
+11. ▶ **S11 (you): review and merge.** Claude runs `code-reviewer` on the final state and fixes what it finds (via `implementer`); the user merges the PR. Then the user rebases `phase-9-lockdown` onto `main` and pushes; phase 9 resumes at S2 (see [phase-9-lockdown.md](phase-9-lockdown.md)).
 
 ## Out of scope
 
@@ -108,6 +111,7 @@ All decisions D1–D8 were made by the user on 2026-12-12 through questions. D9 
 - sqlite3 6.
 - Replacing `download`.
 - Dependabot: phase 9 S4 adds it, so this fix stays manual.
+- ZAP Client Spider coverage of the 10028 redirect link (dast:10028 waiver flagged stale on runs 48967372969 and 48978502523).
 
 ## Done when
 
