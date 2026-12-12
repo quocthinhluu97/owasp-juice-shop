@@ -6,7 +6,7 @@
 #
 # Phase 9 hardening (.claude/plans/phase-9-lockdown.md), in progress: checkout never persists
 # credentials (S1), every action is pinned to a full commit SHA (S2), and a concurrency group
-# cancels superseded PR runs (S3). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
+# cancels superseded PR runs (S3), and a zizmor job audits the workflows (S5). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
 # SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
 # will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
 # would burn them.
@@ -618,6 +618,78 @@ jobs:
         with:
           name: zap-report-incomplete
           path: reports/zap/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Audits the workflow files with zizmor, offline (D7, D8 in .claude/plans/phase-9-lockdown.md).
+  # Not in triage's needs yet: triage reads this report from S6 on.
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # --offline: no network calls, so the online audits (impostor-commit, known-vulnerable-actions,
+      #   ref-confusion, stale-action-refs) don't run here (D8). Run them by hand with a throwaway token.
+      # --no-exit-codes: findings exit 0, so this step fails only on a real error. Without it zizmor
+      #   exits 11-14 on findings (S0). Scan jobs never fail on findings.
+      # Stdout is the JSON report. zizmor's progress and errors go to stderr, kept as a log.
+      # No token: GitHub doesn't set GH_TOKEN for run steps, and docker run passes no host environment
+      #   into the container unless -e is given. Don't add -e GH_TOKEN or -e GITHUB_TOKEN: even an empty
+      #   token switches zizmor online (S0).
+      # --network none and the read-only mount: the container can't reach the network or write the repo.
+      - name: Audit workflows
+        run: |
+          set -euo pipefail
+          mkdir -p reports/zizmor
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$PWD:/repo:ro" \
+            "$ZIZMOR_IMAGE" \
+            --offline --persona regular --format json --no-exit-codes /repo/.github/workflows/ \
+            >reports/zizmor/zizmor.json 2>reports/zizmor/zizmor-stderr.log || rc=$?
+          cat reports/zizmor/zizmor-stderr.log >&2
+          exit "$rc"
+
+      # The report must be a JSON array (findings or none), and zizmor's log must name every workflow
+      # file in .github/workflows/. A file zizmor skipped would leave no error, only a missing name.
+      - name: Check scan coverage
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          fail=0
+          if ! jq -e 'type == "array"' reports/zizmor/zizmor.json >/dev/null 2>&1; then
+            echo "::error::zizmor.json is not a JSON array"; fail=1
+          fi
+          workflows=(.github/workflows/*.yml)
+          [ "${#workflows[@]}" -gt 0 ] || { echo "::error::no workflow files found"; fail=1; }
+          for f in "${workflows[@]}"; do
+            grep -qF "$(basename "$f")" reports/zizmor/zizmor-stderr.log \
+              || { echo "::error::zizmor did not audit $f"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] && echo "zizmor: $(jq 'length' reports/zizmor/zizmor.json) findings, ${#workflows[@]} workflow file(s) audited"
+          exit "$fail"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zizmor-report
+          path: |
+            reports/zizmor/zizmor.json
+            reports/zizmor/zizmor-stderr.log
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: zizmor-report-incomplete
+          path: reports/zizmor/
           if-no-files-found: ignore
           retention-days: 7
 
