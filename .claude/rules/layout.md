@@ -15,11 +15,11 @@ app/                      Juice Shop source (vendored at a pinned tag) + Dockerf
 triage/
   triage.py               CLI entry point (exit 0 pass, 1 gate failed, 2 script error)
   model.py                Finding model, explicit per-tool severity mapping
-  parsers/                one module per scanner (gitleaks, trivy, semgrep, checkov, zap) + common.py
+  parsers/                one module per scanner (gitleaks, trivy, semgrep, checkov, zap, zizmor) + common.py
   dedupe.py               fingerprint dedupe; Semgrep secrets merged into Gitleaks
   enrich.py               CISA KEV lookup, cached in triage/.cache/ (gitignored)
   reachability.py         labels only: dependency type, image/fs presence, grep-level imports
-  policy.py               the gating rule (rules 1–6)
+  policy.py               the gating rule (rules 1–7)
   waivers.py              loads and applies waivers.yaml
   waivers.yaml            accepted exceptions
   report.py               step summary and reports/triage.json

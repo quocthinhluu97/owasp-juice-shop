@@ -26,10 +26,12 @@ def _reports(tmp_path: Path) -> Path:
     reports = tmp_path / "reports"
     (reports / "checkov").mkdir(parents=True)
     (reports / "zap").mkdir(parents=True)
+    (reports / "zizmor").mkdir(parents=True)
     for name in ("gitleaks.json", "trivy-image.json", "trivy-fs.json", "semgrep.json"):
         shutil.copy(FIXTURES / name, reports / name)
     shutil.copy(FIXTURES / "checkov" / "results_json.json", reports / "checkov" / "results_json.json")
     shutil.copy(FIXTURES / "zap" / "zap.json", reports / "zap" / "zap.json")
+    shutil.copy(FIXTURES / "zizmor" / "zizmor.json", reports / "zizmor" / "zizmor.json")
     return reports
 
 
@@ -65,6 +67,7 @@ def _clean_reports(tmp_path: Path) -> Path:
     _write_json(reports / "checkov" / "results_json.json",
                 [{"check_type": "dockerfile", "results": {"failed_checks": [], "passed_checks": []}}])
     _write_json(reports / "zap" / "zap.json", {"site": []})
+    _write_json(reports / "zizmor" / "zizmor.json", [])
     return reports
 
 
@@ -76,13 +79,14 @@ def test_end_to_end_on_fixtures_exits_1_and_writes_everything(tmp_path, capsys, 
     code = main(_args(tmp_path, reports))
     out = capsys.readouterr().out
     assert code == 1
-    assert "**Gate FAILED**: 12 blocking finding(s)" in out
+    assert "**Gate FAILED**: 17 blocking finding(s)" in out
     assert "| rule 1 | app/ctf.key:0 |" in out
     assert "| rule 3 | @fastify/busboy@2.1.1 |" in out
     assert "| rule 6 | http://juice:3000: /redirect [param=to] |" in out
+    assert "| rule 7 | .github/workflows/security.yml:29 |" in out
     doc = json.loads((reports / "triage.json").read_text(encoding="utf-8"))
-    assert doc["gate"] == "fail" and doc["blocking"] == 12 and doc["exit_code"] == 1
-    assert len(doc["findings"]) == 32  # after dedupe: 6 + 8 + 9 + 3 + 6
+    assert doc["gate"] == "fail" and doc["blocking"] == 17 and doc["exit_code"] == 1
+    assert len(doc["findings"]) == 37  # after dedupe: 6 + 8 + 9 + 3 + 6 + 5 zizmor
 
 
 def test_end_to_end_counts_before_and_after_dedupe(tmp_path, capsys, monkeypatch):
@@ -95,6 +99,7 @@ def test_end_to_end_counts_before_and_after_dedupe(tmp_path, capsys, monkeypatch
     assert before[("trivy", "vuln")] == 12 and after[("trivy", "vuln")] == 8
     assert before[("zap", "dast")] == 6 and after[("zap", "dast")] == 6  # one per alert (D20)
     assert before[("semgrep", "secret")] == 1 and ("semgrep", "secret") not in after
+    assert before[("zizmor", "iac")] == 5 and after[("zizmor", "iac")] == 5  # no duplicates (D9)
 
 
 def test_every_finding_has_a_verdict_with_rule_why_and_next_step(tmp_path, monkeypatch):
@@ -112,7 +117,7 @@ def test_step_summary_is_written_when_env_is_set(tmp_path, capsys, monkeypatch):
     main(_args(tmp_path, _reports(tmp_path)))
     text = summary.read_text(encoding="utf-8")
     assert text.startswith("## Triage")
-    assert "### Blocking (12)" in text and "### Counts" in text
+    assert "### Blocking (17)" in text and "### Counts" in text
 
 
 def test_clean_reports_exit_0(tmp_path, capsys, monkeypatch):
@@ -142,6 +147,14 @@ def test_missing_checkov_report_exits_2(tmp_path, capsys, monkeypatch):
     reports = _reports(tmp_path)
     (reports / "checkov" / "results_json.json").unlink()
     assert main(_args(tmp_path, reports)) == 2
+
+
+def test_missing_zizmor_report_exits_2_and_names_it(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    reports = _reports(tmp_path)
+    (reports / "zizmor" / "zizmor.json").unlink()
+    assert main(_args(tmp_path, reports)) == 2
+    assert "zizmor/zizmor.json" in capsys.readouterr().err
 
 
 def test_malformed_report_exits_2(tmp_path, capsys, monkeypatch):

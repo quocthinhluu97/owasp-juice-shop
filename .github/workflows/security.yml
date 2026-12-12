@@ -6,7 +6,8 @@
 #
 # Phase 9 hardening (.claude/plans/phase-9-lockdown.md), in progress: checkout never persists
 # credentials (S1), every action is pinned to a full commit SHA (S2), and a concurrency group
-# cancels superseded PR runs (S3), and a zizmor job audits the workflows (S5). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
+# cancels superseded PR runs (S3), a zizmor job audits the workflows (S5), and triage gates five zizmor
+# audits (rule 7, S6). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
 # SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
 # will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
 # would burn them.
@@ -622,7 +623,7 @@ jobs:
           retention-days: 7
 
   # Audits the workflow files with zizmor, offline (D7, D8 in .claude/plans/phase-9-lockdown.md).
-  # Not in triage's needs yet: triage reads this report from S6 on.
+  # triage reads zizmor.json and gates on rule 7 (gating-policy.md).
   zizmor:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -644,6 +645,9 @@ jobs:
       #   into the container unless -e is given. Don't add -e GH_TOKEN or -e GITHUB_TOKEN: even an empty
       #   token switches zizmor online (S0).
       # --network none and the read-only mount: the container can't reach the network or write the repo.
+      # --no-config --no-ignores: exceptions go only in triage/waivers.yaml, with a reason, owner and expiry
+      #   (D11, D16). zizmor's own ignores (a zizmor.yml, or a "zizmor: ignore" comment in a workflow) have
+      #   none of those, so zizmor reads no config and honours no ignore comment here.
       - name: Audit workflows
         run: |
           set -euo pipefail
@@ -652,7 +656,7 @@ jobs:
           docker run --rm --network none --user "$(id -u):$(id -g)" \
             -v "$PWD:/repo:ro" \
             "$ZIZMOR_IMAGE" \
-            --offline --persona regular --format json --no-exit-codes /repo/.github/workflows/ \
+            --offline --persona regular --no-config --no-ignores --format json --no-exit-codes /repo/.github/workflows/ \
             >reports/zizmor/zizmor.json 2>reports/zizmor/zizmor-stderr.log || rc=$?
           cat reports/zizmor/zizmor-stderr.log >&2
           exit "$rc"
@@ -698,7 +702,7 @@ jobs:
   # and a cancelled run should stop. A scan job that failed leaves its artifact missing; triage then
   # exits 2 and names the missing file, so a missing report never reads as "no findings" (D17).
   triage:
-    needs: [gitleaks, trivy, semgrep, checkov, zap]
+    needs: [gitleaks, trivy, semgrep, checkov, zap, zizmor]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -757,6 +761,12 @@ jobs:
         with:
           name: zap-report
           path: reports/zap
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: zizmor-report
+          path: reports/zizmor
 
       # KEV cache (D9): triage/.cache holds kev.json and its fetched_at sidecar (kev.json.meta).
       # The restore key is never saved, so restore-keys: kev- always restores the newest entry (the

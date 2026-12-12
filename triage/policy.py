@@ -1,4 +1,4 @@
-"""The gating rule (gating-policy.md, rules 1-6). This module is the source of truth for the gate.
+"""The gating rule (gating-policy.md, rules 1-7). This module is the source of truth for the gate.
 
 evaluate() gives every active (not waived) finding a Verdict: blocking or not, the rule number, one
 sentence of why, and the next step. A non-blocking Verdict also records the written reason it does not gate.
@@ -38,6 +38,17 @@ RULE5_CHECKS: frozenset[str] = frozenset({
 RULE5_FILES: frozenset[str] = frozenset({"/app/Dockerfile"})
 RULE5_DIRS: tuple[str, ...] = ("/.github/workflows/",)
 
+# gating-policy.md rule 7: the zizmor audits that gate, at any severity, in .github/workflows/ (D10).
+# Every one of them is fixed by phase 9, so the gate starts green and stops regressions.
+RULE7_AUDITS: frozenset[str] = frozenset({
+    "unpinned-uses",
+    "artipacked",
+    "template-injection",
+    "dangerous-triggers",
+    "excessive-permissions",
+})
+RULE7_DIR = ".github/workflows/"
+
 # gating-policy.md rule 6 applies to the app itself; alerts on other sites are report only (D14).
 ZAP_SITE = "juice:3000"
 GATING_SEVERITIES: frozenset[str] = frozenset({"critical", "high"})
@@ -69,6 +80,8 @@ def _verdict(f: Finding, zap_rules: dict[str, str]) -> Verdict:
         return _checkov(f)
     if f.tool == "zap" and f.category == "dast":
         return _zap(f, zap_rules)
+    if f.tool == "zizmor" and f.category == "iac":
+        return _zizmor(f)
     return Verdict(False, None, f"{f.tool} {f.category}: no gating rule applies", "none")
 
 
@@ -218,3 +231,22 @@ def _zap(f: Finding, zap_rules: dict[str, str]) -> Verdict:
         )
     return Verdict(False, "rule 6", f"ZAP plugin {f.rule_id} is {level} in .zap/rules.tsv: report only (rule 6 gates FAIL).",
                    "Nothing to do for the gate.")
+
+
+# rule 7
+
+def _zizmor(f: Finding) -> Verdict:
+    path = f.location.rsplit(":", 1)[0]
+    in_scope = path.startswith(RULE7_DIR)
+    listed = f.rule_id.lower() in RULE7_AUDITS
+    if listed and in_scope:
+        return Verdict(
+            True, "rule 7",
+            f"zizmor {f.rule_id} ({f.severity}) at {path} is on the rule 7 list (workflow audit, any severity).",
+            "Fix the workflow as the audit describes, or waive with a reason and an expiry.",
+        )
+    if not listed:
+        return Verdict(False, "rule 7", f"zizmor {f.rule_id} is not on the rule 7 list: report only, rule 7.",
+                       "Nothing to do for the gate.")
+    return Verdict(False, "rule 7", f"zizmor {f.rule_id} is on the rule 7 list but outside .github/workflows/: "
+                   "report only, rule 7.", "Nothing to do for the gate.")
