@@ -29,7 +29,7 @@ jobs:
       # Every checkout turns off persisted credentials. Since v6, checkout otherwise writes the job
       # token to $RUNNER_TEMP/git-credentials-*.config, and the gitleaks and trivy jobs mount
       # $RUNNER_TEMP into scanner containers. No step needs git credentials after checkout.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -41,7 +41,7 @@ jobs:
       - name: Save image
         run: docker save juice-shop:ci -o "$RUNNER_TEMP/juice-shop.tar"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}/juice-shop.tar
@@ -55,7 +55,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history; the default (1) would scan only the last commit
           persist-credentials: false
@@ -110,7 +110,7 @@ jobs:
           EOF
           rm -f "$RUNNER_TEMP/gitleaks-raw.json"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gitleaks-report
           path: reports/gitleaks.json
@@ -126,11 +126,11 @@ jobs:
     env:
       TRIVY_IMAGE: aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}
@@ -142,7 +142,7 @@ jobs:
       # per-layer scan cache (fanal/) would grow with every rebuild of the image.
       - name: Restore Trivy DB
         id: db-restore
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/trivy/db
           key: trivy-db-restore # never saved under this name; restore-keys picks the newest
@@ -188,7 +188,7 @@ jobs:
           done
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-reports
           path: |
@@ -199,7 +199,7 @@ jobs:
 
       # A report that failed the coverage check is still useful for debugging. It's uploaded
       # under a different name so triage can never mistake it for a good one.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: trivy-reports-incomplete
@@ -216,7 +216,7 @@ jobs:
 
       - name: Save Trivy DB
         if: steps.db-restore.outputs.cache-matched-key != steps.db-version.outputs.key
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/trivy/db
           key: ${{ steps.db-version.outputs.key }}
@@ -227,7 +227,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -280,7 +280,7 @@ jobs:
           jq -r '.results[].extra.severity' "$r" | sort | uniq -c
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-reports
           path: |
@@ -289,7 +289,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: semgrep-reports-incomplete
@@ -305,7 +305,7 @@ jobs:
     env:
       CHECKOV_IMAGE: bridgecrew/checkov:3.3.22@sha256:617c76e3f9b1f7907ebca9abb6b9d746844edcb48e9bd775e4692c69c1c6ac47
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -396,7 +396,7 @@ jobs:
 
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checkov-reports
           path: |
@@ -407,7 +407,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: checkov-reports-incomplete
@@ -434,11 +434,11 @@ jobs:
       ZAP_MIN_ENDPOINTS: 100
       ZAP_MIN_RULES: 67
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}
@@ -595,7 +595,7 @@ jobs:
         if: failure()
         run: docker logs juice 2>&1 || true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-report
           path: |
@@ -605,7 +605,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: zap-report-incomplete
@@ -625,11 +625,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -648,31 +648,31 @@ jobs:
       # triage/triage.py). upload-artifact strips the common parent directory, so the files sit at
       # the top of each artifact. continue-on-error: a scan job that failed uploads nothing; this
       # step fails, the job goes on, and triage reports the missing file (exit 2).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: gitleaks-report
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: trivy-reports
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: semgrep-reports
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: checkov-reports
           path: reports/checkov
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: zap-report
@@ -684,7 +684,7 @@ jobs:
       # by the run date. triage reuses a cache up to 7 days old with a warning when the download fails.
       - name: Restore KEV cache
         id: kev-restore
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: triage/.cache
           key: kev-restore # never saved under this name; restore-keys picks the newest entry
@@ -718,13 +718,13 @@ jobs:
       # from the entry that was restored (no save when the cache was reused as it was).
       - name: Save KEV cache
         if: ${{ !cancelled() && steps.kev-save-key.outputs.key != '' && steps.kev-save-key.outputs.key != steps.kev-restore.outputs.cache-matched-key }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: triage/.cache
           key: ${{ steps.kev-save-key.outputs.key }}
 
       # Uploaded even when triage gated or errored, so the reason is in the artifact too.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: triage-report
