@@ -4,9 +4,9 @@
 # The triage job runs after all five scans and reads their artifacts; it is the only job that
 # decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
 #
-# Deliberately not hardened yet (phase 9, .claude/rules/ci-workflows.md): actions use version tags
-# (not commit SHAs), checkout keeps its credentials, and there is no concurrency group. Phase 5
-# (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
+# Phase 9 hardening (.claude/plans/phase-9-lockdown.md), in progress: checkout never persists
+# credentials (S1), every action is pinned to a full commit SHA (S2), and a concurrency group
+# cancels superseded PR runs (S3). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
 # SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
 # will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
 # would burn them.
@@ -18,6 +18,12 @@ on:
   pull_request:
 
 permissions: {}
+
+# A new push to a PR cancels the run it supersedes. Pushes to main are never cancelled, so every
+# main commit gets a full scan and its own triage verdict (D4, phase 9).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
