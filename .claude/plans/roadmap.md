@@ -177,6 +177,7 @@ Candidates (final picks once the phases above have real data):
 For each: re-run the scanner and show the finding is gone; triage should report it resolved.
 
 ## Phase 9: Lock down the pipeline ☐
+Plan: [phase-9-lockdown.md](phase-9-lockdown.md) — approved 2026-12-12
 
 Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 

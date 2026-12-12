@@ -1,0 +1,117 @@
+# Phase 9: Lock down the pipeline
+
+Status: **Approved: 2026-12-12** · Branch: `phase-9-lockdown` · Pipeline: `.claude/rules/feature-pipeline.md`
+
+## Context
+
+Phase 9 = roadmap steps 1–9, rules in `.claude/rules/ci-workflows.md`. Research: researcher run 2026-12-12 (sources in that report; key facts recorded per decision).
+
+**Already in place (no work):**
+- Image digests for all 5 scanner images and both `app/Dockerfile` FROM lines.
+- Workflow `permissions: {}` + `contents: read` per job.
+- `timeout-minutes` on every job.
+- `pull_request` trigger only (no `pull_request_target`, `workflow_run` or `issue_comment`).
+- No `${{ }}` inside any `run:` block (all expressions are in `with:` or `if:`).
+- No step uses git credentials after checkout (gitleaks and semgrep only run local `git log` / `git ls-files`; no push or fetch).
+
+**Missing:**
+- About 30 `uses:` on version tags: checkout@v7, upload-artifact@v7, download-artifact@v8, cache/restore@v6, cache/save@v6, setup-python@v7.
+- No `persist-credentials: false`.
+- No `concurrency`.
+- No `.github/dependabot.yml`.
+- No zizmor.
+
+**Key finding (real exposure today):** checkout v6+ with the default `persist-credentials: true` writes the job token to `$RUNNER_TEMP/git-credentials-<uuid>.config` (actions/checkout v7.0.1 `src/git-auth-helper.ts`). The gitleaks job mounts `$RUNNER_TEMP:/out` read-write (`security.yml:77`), and the trivy job mounts `$RUNNER_TEMP:/in:ro` (`security.yml:154`), so third-party scanner images can read a `contents: read` token. Fixed by D2.
+
+**Dependabot gap:** the docker ecosystem reads only Dockerfile-named files and `image:` keys in YAML (dependabot-core docker `file_fetcher.rb` / `file_parser.rb`). The 5 scanner images (env `TRIVY_IMAGE` / `CHECKOV_IMAGE` / `ZAP_IMAGE`, inline at `security.yml:78` and `:235`) and the ZAP add-on are invisible to it. Handled by D6.
+
+## Decisions
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D1 | One commit per step (S1–S8), in order; each leaves CI green. Update the `security.yml` header comment (lines 7–12, "Deliberately not hardened yet…") as items land; final wording in S8. | One change per commit, as in phase 8. | proposed |
+| D2 | **persist-credentials: false** on all 7 `actions/checkout` steps, first commit. | Removes the token file that scanner containers can read today (key finding). Nothing in the workflow needs it (research §1, §6). zizmor `artipacked` covers it. | proposed |
+| D3 | **SHA-pin every action** to the latest release in its current major, full 40-char commit SHA, `# vX.Y.Z` comment on the same line (the format Dependabot updates). Research SHAs (all lightweight tags resolved to commits, checked twice). Re-verify each with `gh api repos/<o>/<r>/commits/<tag> --jq .sha` at implementation time. See the SHA list below. | Tags can be moved (tj-actions/changed-files, March 2025); a commit SHA can't. | proposed |
+| D4 | **concurrency** at workflow level: `group: ${{ github.workflow }}-${{ github.ref }}`, `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. | A new push to a PR cancels the superseded run (saves minutes; the up-to-date-branch rule already forces a fresh run). On `main` every commit keeps its own triage verdict. The `event_name` pattern is common but not a docs example. The triage job's `if: !cancelled()` (`:608`) means cancelled runs show triage as skipped. | proposed |
+| D5 | **`.github/dependabot.yml`**, `version: 2`. See the sub-items below. | SHA and digest pins need an updater or they go stale. | proposed |
+| D5a | `github-actions`, `directory: "/"`, weekly, one `groups` entry for all actions (one PR per week, not one per action). | Avoids a PR per action. | proposed |
+| D5b | `docker`, `directory: "/app"`, weekly. Picks up `app/Dockerfile` (including digest-only updates on the same tag). `app/infrastructure/` and `app/test/` are not listed (challenge and upstream material, never built). It may also parse `app/docker-compose.test.yml:7` (`bkimminich/juice-shop:latest`, unverified): if a PR for it appears, add an `ignore` entry for `bkimminich/juice-shop` with a reason comment. | Only the built image is in scope. `app/infrastructure/` and `app/test/` are challenge/upstream material, never built (same scoping as gating rule 5). | proposed |
+| D5c | **(you)** `pip`, `directory: "/triage"` for `triage/requirements.txt` (pytest==9.1.1, PyYAML==6.0.3). Recommended: yes, it is our own code's dependency set. Note that CI does not run pytest, so a pytest or PyYAML bump is only checked by the triage job running on the PR. Adding pytest to CI is out of scope. | Our own code's dependencies. | decided 2026-12-12 (user) |
+| D5d | **(you)** Cooldown: no `cooldown` key in `dependabot.yml`; Dependabot's default 3-day cooldown for version updates applies. NOT the 7-day cooldown recommended earlier. Security updates are not affected by cooldown. | User chose the default. | decided 2026-12-12 (user) |
+| D5e | npm stays out: `app/` is deliberately vulnerable and pins vulnerable versions on purpose. Upstream's legacy `app/.dependabot/config.yml` ignores express-jwt 0.1.3, jsonwebtoken 0.4.0 etc.; that file is v1 format, under `app/`, and GitHub ignores it. Leave it untouched. | Deliberate vulnerable pins; the file is not read by GitHub. | proposed |
+| D6 | **(you)** Scanner images Dependabot can't see. Recommended: manual bump, documented: a "Bumping pinned versions" list in `local-scanning.md` (5 images + ZAP add-on, each with where it appears in `security.yml` and in `local-scanning.md`), checked when a Dependabot PR lands. Alternatives considered: move each image to a one-line `FROM` file under `.github/scanners/` that Dependabot reads (adds indirection to every scan job); Renovate regex managers (a second bot). | 6 items, rarely changed; the indirection costs more than it saves. | decided 2026-12-12 (user) |
+| D7 | **zizmor** as a new scan job `zizmor` in `security.yml`, same pattern as the other scanners: digest-pinned container `ghcr.io/zizmorcore/zizmor:1.33.1@sha256:<verify>` (research digest `ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516` came from a page summary; re-read with `docker buildx imagetools inspect ghcr.io/zizmorcore/zizmor:1.33.1` before pinning), `--network none`, repo mounted read-only, `--offline --format json --no-exit-codes` (confirm the flag name in `zizmor --help` for 1.33.1), persona regular, output `reports/zizmor.json` uploaded as artifact `zizmor-report`. Coverage check: the file parses as a JSON array and zizmor exited 0. Not `zizmorcore/zizmor-action`: it installs from PyPI at `version: latest` by default and uploads SARIF by default. | Matches D2's rule that scanner containers get no token. Findings never fail the scan job (`ci-workflows.md`). | proposed |
+| D8 | **(you)** Offline in CI. The online audits (`impostor-commit`, `known-vulnerable-actions`, `ref-confusion`, `stale-action-refs`) need a token in the container. Recommended: CI offline; the user runs zizmor online once locally (with `GH_TOKEN` from `gh auth token`) in S0 and S9 and records the result in the write-up. | impostor-commit matters exactly once (when pins are chosen); Dependabot takes SHAs from the official repo afterwards. | decided 2026-12-12 (user) |
+| D9 | **Triage parser** `triage/parsers/zizmor.py`: one Finding per zizmor finding (skip entries with `ignored: true`; there should be none, see D11). `category="iac"`, `tool="zizmor"`, `rule_id=ident`, location from the `locations[]` entry with `symbolic.kind == "Primary"`: `verbatim_path` + `row + 1` (zizmor JSON rows are 0-based). Fingerprint `iac:zizmor:{ident}:{file}:{line}`. Explicit severity map in `model.py`: High→high, Medium→medium, Low→low, Informational→info; unknown → `UnknownSeverityError`. Wire into `report_paths()` (`triage/triage.py:48`), the triage job's artifact download, and `local-scanning.md`'s triage block. Fixture: real zizmor output from S0, trimmed. Tests: parser, severity map, 0→1-based line, a gating pass case and a fail case. | Same shape as the other parsers (one Finding per finding, explicit severity map, 1-based lines like checkov/semgrep fingerprints), so dedupe, waivers and the report need no special case. Primary location only: related locations are context, not separate findings. | proposed |
+| D10 | **(you)** zizmor in the gate: a new **rule 7** in `gating-policy.md` (not folded into rule 5, so the report names it plainly). A short named list of audits, any severity, scoped to `.github/workflows/`: `unpinned-uses`, `artipacked`, `template-injection`, `dangerous-triggers`, `excessive-permissions`. Everything else: reported, not gating. Recommended because every one of these is fixed by this phase, so the gate starts green and stops regressions (e.g. a future `@v8` tag or a `persist-credentials` removal fails the build). Each gets a one-line written reason in `gating-policy.md`, like rule 5. Update rule 5's "Unpinned actions" note to point to rule 7. `_verdict` in `triage/policy.py:59` gets a `zizmor` branch. | Gate starts green and blocks regressions. | decided 2026-12-12 (user) |
+| D11 | Exceptions to zizmor go in `triage/waivers.yaml` (reason, owner, expires), **not** in `zizmor.yml` ignores or `# zizmor: ignore[...]` comments. No `zizmor.yml` unless S0 shows a need. | zizmor ignores don't require a reason; the project rule does (`ground-rules.md`). | proposed |
+| D12 | **(you)** actionlint (`rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667`, bundles shellcheck). Recommended: run locally in S0 and S9 only, fix anything real, not added to CI. | It's a linter (syntax, shellcheck style), not a security gate; keeps one-scanner-per-change. | decided 2026-12-12 (user) |
+| D13 | **(you)** SARIF upload to code scanning (roadmap step 6, optional). Recommended: yes, per tool, not one combined file. A new `code-scanning` job after the scans, `permissions: contents: read, security-events: write` (the only job with it), `github/codeql-action/upload-sarif` v4.39.6 commit `819595899d1cfe1cc8699600736abce75d59edb3` (annotated tag `ffc7fcb0…` dereferenced; re-verify), one step per SARIF with `category: semgrep`, `checkov` or `zizmor` (zizmor needs a second SARIF output from the same run in D7). Runs on push to `main` and same-repo PRs only (fork PR tokens are read-only, so the upload would fail). Never gates; triage stays the only gate. Alternative: skip step 6. | Since 2025-07-22 one file with several runs of the same tool and category fails. Free for public repos (repo public since 2026-10-24; source is the 2020 GA changelog, to be confirmed in the Security tab). | decided 2026-12-12 (user) |
+| D14 | **(you)** OIDC publish (roadmap step 8, open decision). Recommended: skip. Reasons: GHCR would use `GITHUB_TOKEN` + `packages: write`, not OIDC, so it doesn't teach the OIDC part. Package visibility on a public repo is unclear in the docs (one page says private by default, another says it inherits repo visibility). `app/Dockerfile:33` labels the image source as upstream. A cloud-registry OIDC setup needs a cloud account and a trust policy (`sub` = `repo:OWNER/REPO:environment:NAME`) for an image nobody should run. Record the skip and the reason in the write-up. Alternative: cloud registry with OIDC and a protected Environment, as its own later plan. | Teaching value vs. cost; no image should run outside CI. | decided 2026-12-12 (user) |
+| D15 | Out of scope (note in the write-up): `cache-mode` (default for `pull_request` is undocumented; watch whether `Save Trivy DB` `:209` and `Save KEV cache` `:703` still save on a PR run, and record what happens); unpinned `npm install -g typescript@^6.0.3` and the cyclonedx range in `app/Dockerfile:4` and `:18` (build-stage supply chain, noted for later); fork-PR approval setting (already set per phase 8 D14). | Keep phase 9 to the workflow itself. cache-mode has an undocumented pull_request default, so observe before changing; the Dockerfile npm ranges are a build-stage concern for a later phase. | proposed |
+
+**D3 SHA list** (re-verify each at implementation time):
+- actions/checkout v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`
+- actions/upload-artifact v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9`
+- actions/download-artifact v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333`
+- actions/cache v6.1.0 `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` (also for `actions/cache/restore` and `actions/cache/save`)
+- actions/setup-python v7.1.0 `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`
+
+## Steps
+
+Each step is one commit (D1) unless marked otherwise. Verification is in the **Check** line.
+
+✅ **S0 (you)** Baseline, before any change. Verify the zizmor digest with `docker buildx imagetools inspect`. Run zizmor 1.33.1 on `.github/workflows/` offline (plain and JSON to `reports/phase9-before/`), once online with `GH_TOKEN`, and actionlint 1.7.12. Read the findings; Claude helps judge them. Keep the JSON for the fixture. Done 2026-12-12.
+   - Check: findings expected per research (unpinned-uses ×~30, artipacked ×7). Anything unexpected → discuss; may change the plan.
+   - Result: zizmor 1.33.1 index digest verified = `sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516` (matches research). Offline JSON: 37 findings, exit 14 (30 `unpinned-uses` High/High, 7 `artipacked` Low/Low). Online (fine-grained throwaway token): `impostor-commit`, `known-vulnerable-actions`, `ref-confusion` clean. Auditor persona adds 8: `anonymous-definition` ×7 (jobs without `name:`) — noise, report only, not fixed; `concurrency-limits` ×1 — fixed by S3, not gated (user verdict 2026-12-12). actionlint 1.7.12: exit 0, no output. Files in `reports/phase9-before/` (gitignored).
+   - Lessons for S8: an empty `GH_TOKEN` still switches zizmor online (gives 401); local online runs use a throwaway read-only token, never the `gh` token; zizmor rates `artipacked` Low but cannot see the `$RUNNER_TEMP` docker mounts.
+
+☐ **S1 D2** persist-credentials: `persist-credentials: false` on all 7 checkout steps. Split into three sub-steps; pushes for S1a and S1b are done by the user.
+   - ☐ **S1a** Add a temporary step right after `actions/checkout` in the `trivy` job, named "TEMP (phase 9 S1 proof): where is the checkout token?", with `run:`:
+     ```bash
+     git config --show-origin --get-regexp '^includeif' || echo "no includeIf in .git/config"
+     ls -la "$RUNNER_TEMP" | grep -i git-credentials || echo "no credentials file in RUNNER_TEMP"
+     ```
+     The step prints names only, never file contents. The user pushes and saves the log (expected: an `includeIf` line and a `git-credentials-*.config` file).
+   - ☐ **S1b** Add `persist-credentials: false` to all 7 `actions/checkout` steps (keep gitleaks' `fetch-depth: 0`). The user pushes; expected log: both "no …" lines; CI green.
+   - ☐ **S1c** Remove the TEMP step. The S1 commit contains only the `persist-credentials` change.
+   - Check: CI green; zizmor `artipacked` gone; the two logs (S1a and S1b) saved for the S8 write-up.
+
+☐ **S2 D3** SHA pins for all actions.
+   - Check: `grep -nE 'uses: [^@]+@(v[0-9]|main|master)' .github/workflows/*.yml` returns nothing; every SHA re-verified; CI green; zizmor `unpinned-uses` gone (and `ref-version-mismatch` clean).
+
+☐ **S3 D4** concurrency group at workflow level.
+   - Check: push twice quickly to the PR → first run cancelled; main run not cancelled (observe after merge).
+
+☐ **S4 D5 (+ D6 list)** `.github/dependabot.yml`, and the "Bumping pinned versions" list in `local-scanning.md`.
+   - Check: Insights → Dependency graph → Dependabot shows the config parsed with no errors after merge to `main`; first PRs reviewed by the user.
+
+☐ **S5 D7** zizmor job. Local run already done in S0, per one-scanner-per-change.
+   - Check: CI artifact `zizmor-report` present and parses; job green.
+
+☐ **S6 D9 / D10 / D11** triage parser `triage/parsers/zizmor.py`, rule 7, tests; `gating-policy.md`, `triage-script.md` (zizmor fingerprint line), `layout.md` (parsers list), `phases.md` (step 9 mention), `local-scanning.md` triage block.
+   - Check: `python3 -m pytest triage/tests` green; triage on the CI artifacts reports zizmor findings with rule 7 and passes.
+
+☐ **S7 D13** code scanning (if chosen).
+   - Check: three categories (`semgrep`, `checkov`, `zizmor`) visible in the Security tab; no other job has `security-events`.
+
+☐ **S8** Write `docs/findings/pipeline-hardening.md` (before and after zizmor, Checkov GHA, actionlint; the `$RUNNER_TEMP` token exposure as the headline finding; D14 and D15 notes) and the final `security.yml` header comment; update `ci-workflows.md` if anything changed.
+   - Check: The write-up cites before/after counts from real runs (S0 and S9 files, CI run IDs), names the `$RUNNER_TEMP` token exposure and its fix, and records D14/D15. The `security.yml` header no longer lists items as unhardened.
+
+☐ **S9 (you)** After: rerun zizmor (offline and online) and actionlint, and Checkov GHA from the CI run. CI and triage green; `code-reviewer` clean review; commit and PR when the user asks.
+   - Check: zizmor offline: 0 findings from the rule 7 list; zizmor online: no impostor-commit / known-vulnerable-actions findings; actionlint: 0 or each remaining hit explained; Checkov GHA checks still pass; CI triage green; `code-reviewer` clean.
+
+---
+
+## Open questions
+
+All answered 2026-12-12 by the user (see the Decisions table):
+
+- D5c pip (Dependabot for `triage/requirements.txt`): yes
+- D5d cooldown: Dependabot default (3 days), no `cooldown` key
+- D6 scanner image bumps: manual list in `local-scanning.md`
+- D8 zizmor offline in CI; online audits run locally in S0 and S9
+- D10 zizmor in the gate: rule 7 with the five named audits
+- D12 actionlint run locally only (S0, S9), not in CI
+- D13 SARIF upload to code scanning: yes, per tool
+- D14 OIDC publish: skipped; reason recorded in the write-up
