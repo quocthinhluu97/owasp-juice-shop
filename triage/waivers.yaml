@@ -56,10 +56,6 @@ waivers:
     reason: "Same as CVE-2026-101896 (fix 22.2.1): Ships in the browser bundle (direct frontend dependency). The fix needs the whole Angular set at 22.2.x (exact @angular/core peer pin), and @angular/build 22.2 writes browser-stats.json instead of stats.json, which breaks the frontend sbom script (the phase 1 break). Judged in phase 8 (D13): not worth a sixth fix there; re-judge at expiry."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-19481:@fastify/busboy:2.1.1"   # CVE-2026-19481 @fastify/busboy@2.1.1
-    reason: "Pulled in only by undici 5.29.0 (via @ai-sdk/provider-utils, used by routes/chat.ts), which requires @fastify/busboy ^2.0.0; the fix 3.2.1 is a major, so it needs an undici upgrade or an override. Whether newer undici still uses busboy is not checked."
-    owner: quocthinhluu97
-    expires: 2027-01-16
   - fingerprint: "vuln:NSWG-ECO-428:base64url:0.0.6"   # NSWG-ECO-428 base64url@0.0.6
     reason: "Pulled in only via jwa 0.0.1 / jws 0.2.6 under the deliberate jsonwebtoken pins (JWT challenges); fixed only by bumping those."
     owner: quocthinhluu97
@@ -72,8 +68,20 @@ waivers:
     reason: "Via pdfkit 0.11.0: crypto-js runs (MD5 file ID) but neither vulnerable function does; PBKDF2 is never called and WordArray.random only for password-protected PDFs, which routes/order.ts never makes (docs/findings/trivy.md)."
     owner: quocthinhluu97
     expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-118664:decode-uri-component:0.2.2"   # CVE-2026-118664 decode-uri-component@0.2.2
+    reason: "Runtime startup downloads only, not request input: download 8 -> got 8 -> cacheable-request 2 -> normalize-url 2 -> query-string 5 (app/package-lock.json). download is imported only in lib/utils.ts (downloadToFile), called from data/datacreator.ts and lib/startup/customizeApplication.ts / customizeEasterEgg.ts, with URLs read from config and static data, not from requests. CVE-2026-118664 is a quadratic slowdown on malformed percent-encoding, so it needs a hostile config or data file, or a hostile server behind a configured download URL (got 8 / cacheable-request normalize redirect targets; not verified). The fix (0.5.1) is ESM-only and outside query-string 5's ^0.2.0 range. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
   - fingerprint: "vuln:CVE-2026-59725:engine.io:4.1.2"   # CVE-2026-59725 engine.io@4.1.2
     reason: "Reachable before login, server-side only: socket.io 3.1.2 (lib/startup/registerWebsocketEvents.ts) receives every inbound packet through engine.io. Not deliberate. The fix (6.6.7) needs socket.io 3 -> 4 (major): socket.io pins engine.io ~4.1.0. Phase 8 candidate; re-judge at expiry."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-137200:engine.io:4.1.2"   # CVE-2026-137200 engine.io@4.1.2
+    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts). Partial mitigation only: an error handler on each upgrade socket (app/VENDORED.md, trivy drift D5) stops the crash from an early disconnect after a non-Engine.IO upgrade, but the finding stays. Not deliberate. The only fix is engine.io 6.6.12/6.6.13, which needs socket.io 3 -> 4 (major); socket.io pins engine.io ~4.1.0. Deferred (phase 8 D15); re-judge with the socket.io waivers on 2027-01-16 (triage run #21, plan trivy-drift-2026-12 D5)."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-144306:engine.io:4.1.2"   # CVE-2026-144306 engine.io@4.1.2
+    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts) buffers polling POST bodies without a bound (memory DoS). Not mitigated in app code. Not deliberate. The only fix is engine.io 6.6.12/6.6.13, which needs socket.io 3 -> 4 (major); socket.io pins engine.io ~4.1.0. Deferred (phase 8 D15); re-judge with the socket.io waivers on 2027-01-16 (triage run #21, plan trivy-drift-2026-12 D5)."
     owner: quocthinhluu97
     expires: 2027-01-16
   - fingerprint: "vuln:CVE-2020-15084:express-jwt:0.1.3"   # CVE-2020-15084 express-jwt@0.1.3
@@ -240,28 +248,56 @@ waivers:
     reason: "Via sqlite3 5.1.7 / node-gyp / cacache for native builds; not required by sqlite3/lib (grep-level), so install-time only, not at runtime. Every fix is on tar 7.x (docs/findings/trivy.md)."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-12151:undici:5.29.0"   # CVE-2026-12151 undici@5.29.0
-    reason: "Via @ai-sdk/provider-utils (requires undici ^5.29.0, used by routes/chat.ts); every fix is on undici 6+, so it needs a parent upgrade or an override (docs/findings/trivy.md)."
+  - fingerprint: "vuln:CVE-2026-140118:tar:6.2.1"   # CVE-2026-140118 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-1526:undici:5.29.0"   # CVE-2026-1526 undici@5.29.0
-    reason: "Via @ai-sdk/provider-utils (requires undici ^5.29.0, used by routes/chat.ts); every fix is on undici 6+, so it needs a parent upgrade or an override (docs/findings/trivy.md)."
+  - fingerprint: "vuln:CVE-2026-140119:tar:6.2.1"   # CVE-2026-140119 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-2229:undici:5.29.0"   # CVE-2026-2229 undici@5.29.0
-    reason: "Via @ai-sdk/provider-utils (requires undici ^5.29.0, used by routes/chat.ts); every fix is on undici 6+, so it needs a parent upgrade or an override (docs/findings/trivy.md)."
+  - fingerprint: "vuln:CVE-2026-140229:tar:6.2.1"   # CVE-2026-140229 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2024-37890:ws:7.4.6"   # CVE-2024-37890 ws@7.4.6
-    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts) handles websocket connections with ws. Not deliberate. The fix needs socket.io 3 -> 4 (major): engine.io pins ws ~7.4.2. The frontend-lockfile copy (via engine.io-client) is believed unused in the browser build, which uses the native WebSocket (unverified). Phase 8 candidate; re-judge at expiry."
+  - fingerprint: "vuln:CVE-2026-140230:tar:6.2.1"   # CVE-2026-140230 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-48779:ws:7.4.6"   # CVE-2026-48779 ws@7.4.6
-    reason: "Reachable before login, server-side: engine.io 4.1.2 (under socket.io 3.1.2, lib/startup/registerWebsocketEvents.ts) handles websocket connections with ws. Not deliberate. The fix needs socket.io 3 -> 4 (major): engine.io pins ws ~7.4.2. The frontend-lockfile copy (via engine.io-client) is believed unused in the browser build, which uses the native WebSocket (unverified). Phase 8 candidate; re-judge at expiry."
+  - fingerprint: "vuln:CVE-2026-140231:tar:6.2.1"   # CVE-2026-140231 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2026-48779:ws:8.18.0"   # CVE-2026-48779 ws@8.18.0
-    reason: "Frontend lockfile only, via ethers 5 (@ethersproject/providers 5.8.0). Not in the browser bundle (verified phase 8, 2026-10-24): the build's 3rdpartylicenses.txt lists 111 packages without ws, and none of ws's own strings (handshake GUID, permessage-deflate, WebSocketServer, Sec-WebSocket-Key) appear in the built JS; ethers' browser build aliases ws to the native WebSocket. Re-check if ethers or the Angular build changes."
+  - fingerprint: "vuln:CVE-2026-140234:tar:6.2.1"   # CVE-2026-140234 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140236:tar:6.2.1"   # CVE-2026-140236 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140238:tar:6.2.1"   # CVE-2026-140238 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140239:tar:6.2.1"   # CVE-2026-140239 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140240:tar:6.2.1"   # CVE-2026-140240 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140244:tar:6.2.1"   # CVE-2026-140244 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140246:tar:6.2.1"   # CVE-2026-140246 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
+    owner: quocthinhluu97
+    expires: 2027-01-16
+  - fingerprint: "vuln:CVE-2026-140247:tar:6.2.1"   # CVE-2026-140247 tar@6.2.1
+    reason: "Install-time only: tar 6.2.1 is nested at node_modules/sqlite3/node_modules/tar (sqlite3 5.1.7 -> node-gyp 8 / cacache), used to extract Node headers for the native build. Nothing in sqlite3/lib requires tar (grep-level, carried over from the existing tar waivers; app/node_modules is not installed locally) and no first-party code requires tar. The fix is tar 8, which removed the Node.js streams that node-gyp 8.4.1's streamPipeline use relies on, so an override would likely break the fallback build; sqlite3 6.0.1 uses tar 7, which is also affected. Cited: triage run #21, plan trivy-drift-2026-12 D6. Re-judge with the other tar waivers on 2027-01-16."
     owner: quocthinhluu97
     expires: 2027-01-16
 

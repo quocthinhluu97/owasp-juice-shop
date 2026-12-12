@@ -372,3 +372,47 @@ override), smoke HTTP 200, no log errors. Trivy 0.75.0 image + fs with the curre
 (`reports/phase8-f2d/`). Triage on those plus CI run 40068138288's Gitleaks and ZAP reports and
 the latest local Semgrep/Checkov: **Gate PASSED, 0 blocking**. zod 4.4.3 is now
 `build stage only (via @angular/cli@22.1.3)`, reported, not gated (D7); 4.6.7 isn't flagged.
+
+## Trivy DB drift, 2026-12-12 (blocked phase 9)
+
+**What happened.** Phase 9's PR #8 (CI run 48967372969, "run #21") failed triage with 29 blocking findings, all under gating rule 3 (Critical/High with a fix available). None is in CISA KEV (catalog 2026.12.11), so rules 1, 2 and 4–6 were clean. The phase 9 change (`persist-credentials`) didn't cause them. The Trivy DB had gained rows for CVEs published since main's last green run, and they matched code that hadn't changed. The fix went on its own branch off main, merged before phase 9 resumes, so the lockdown PR stays about the lockdown.
+
+**The 29 rows, in 7 groups.** Each group has its own commit, so it can be reverted alone (B and G share one commit).
+
+| Group | Rows | Package (before) | CVEs | Decision | Commit | Reason |
+|---|---:|---|---|---|---|---|
+| A | 5 | OS packages in the image: libc6 2.41-12+deb13u4, libssl3t64 3.5.7-1~deb13u3, libzstd1 1.5.7+dfsg-1, zlib1g | CVE-2026-136270, CVE-2026-107494, CVE-2026-124709, CVE-2026-124851, CVE-2026-85091 | Fixed: both base images bumped | c919516 | The fixed versions are in the runtime's trixie lock: libc6 2.41-12+deb13u6, libssl3t64 3.5.10-1~deb13u1, libzstd1 1.5.7+dfsg-1+deb13u1, zlib1g 1:1.3.dfsg+really1.3.1-1+deb13u1. |
+| B | 13 | tar 6.2.1 at `node_modules/sqlite3/node_modules/tar` | CVE-2026-140118, -140119, -140229, -140230, -140231, -140234, -140236, -140238, -140239, -140240, -140244, -140246, -140247 | Waived to 2027-01-16 | 5447dd6 | Install-time only: it extracts Node headers during the sqlite3 native build, and nothing in `sqlite3/lib` requires tar (grep-level). Every fix is tar 8, which removed Node.js streams that node-gyp 8.4.1's `streamPipeline` use likely needs; this was not tested. sqlite3 6 uses tar 7, which is also affected. sqlite3 6 is out of scope. |
+| C | 3 | cross-spawn 7.0.6, root and frontend | CVE-2026-137199 (Critical), CVE-2026-137197, CVE-2026-137198 | Fixed: in-range update to 7.1.2 | 255c02c | Windows-only CVEs, but the in-range fix is cheap. |
+| D | 3 | ws copies in both lockfiles: 7.4.6 under engine.io and engine.io-client, 8.21.0 at the root, 8.18.0 in the frontend | CVE-2026-140009 | Fixed: npm `overrides` to 7.5.15 and 8.23.2 | 25955cd | The engine.io copy is reachable before login. The overrides also cover two ws advisories published 2026-12-09 (GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234). Each override stays in the same major. |
+| E | 2 | engine.io 4.1.2 via socket.io 3.1.2 | CVE-2026-137200, CVE-2026-144306 | Waived to 2027-01-16; partial mitigation for 137200 | f5a45f2 | The only fix is engine.io 6.6.12/6.6.13, which needs socket.io 3 → 4, a major upgrade deferred by phase 8 D15. See the partial mitigation below. |
+| F | 2 | undici 5.29.0 under `@ai-sdk/provider-utils` | CVE-2026-109383, CVE-2026-87018 | Fixed: ai SDK family updated in range; undici 6.29.2 | 9d5d269 | Every fix is on undici 6+, and the newer ai SDK releases allow it. The diff is large (ai moves about 100 patch versions); the user accepted it. |
+| G | 1 | decode-uri-component 0.2.2 (download → got → cacheable-request → normalize-url → query-string 5) | CVE-2026-118664 | Waived to 2027-01-16 | 5447dd6 | Used only for startup downloads of configured URLs (`lib/utils.ts`), not request input. The fix (0.5.1) is ESM-only and outside query-string 5's `^0.2.0` range. |
+
+**Partial mitigation for CVE-2026-137200.** Commit f5a45f2 adds an `error` handler to each upgrade socket in `app/lib/startup/registerWebsocketEvents.ts`. Without it, an upgrade request to a non-Engine.IO path followed by an early disconnect crashes the process with an unhandled ECONNRESET (GHSA-v775-f652-7rv6). The finding stays in the report, because the real fix is still engine.io 6.6.12+ with socket.io 4, so the waiver stays. See `app/VENDORED.md`.
+
+**Cooldown risk (plan D7).** As in phase 8, these releases were adopted without a waiting period. Age at adoption (2026-12-12):
+
+- ws 7.5.15 and 8.23.2: released 2026-12-09, 3 days old.
+- Both base images (`node:24.24.0-trixie` and `distroless/nodejs24-debian13:nonroot`): released 2026-12-09, 3 days old.
+- cross-spawn 7.1.2: released 2026-11-29, 13 days old.
+
+The plan records no release dates for the ai family or undici 6.29.2, so their ages aren't listed. A release a few days old can carry a regression that a fresh scan doesn't show. The checks below cover the runtime path only.
+
+**Stale waivers removed (S9).** Seven waivers named versions that the lockfiles no longer contain. Triage reported each as stale on the PR #9 run (a warning, not a failure), and both lockfiles were checked:
+
+- `vuln:CVE-2026-19481:@fastify/busboy:2.1.1`: its only parent was undici 5.29.0, so group F removed it.
+- `vuln:CVE-2026-12151:undici:5.29.0`, `vuln:CVE-2026-1526:undici:5.29.0`, `vuln:CVE-2026-2229:undici:5.29.0`: group F.
+- `vuln:CVE-2024-37890:ws:7.4.6`, `vuln:CVE-2026-48779:ws:7.4.6`, `vuln:CVE-2026-48779:ws:8.18.0`: group D.
+
+A ZAP waiver (`dast:10028`) was also flagged stale. It is not a Trivy finding and is not part of this fix.
+
+**Proof.**
+
+- Before: run #21 (CI run 48967372969, PR #8): triage FAILED, 29 blocking, all rule 3. Output: `reports/ci-21/triage.json` (gitignored).
+- After: CI run 48978502523 (PR #9, head 5447dd6): triage PASSED, exit 0, 0 blocking, 75 waived, 0 expired, KEV catalog 2026.12.11 (downloaded). Output: `reports/ci-pr9/triage.json`.
+- Local, on the same commits: the image builds (`npm ci` accepts both lockfiles with the overrides); `docker run … --version` prints v24.24.0; HTTP 200 on 127.0.0.1:3001; the socket.io polling handshake returns `0{"sid":…,"upgrades":["websocket"],…}`; fresh Trivy 0.75.0 image and fs scans (`reports/drift-after/`) triage with 0 Trivy blocking; pytest passes (273); the upgrade-crash mitigation (CVE-2026-137200) was not reproduced: the Docker port proxy sits between host and container, so a host-side reset does not reach the app as ECONNRESET.
+
+  WebSocket path (code-reviewer finding 1): a WebSocket upgrade to `/socket.io/?EIO=4&transport=websocket` returned `HTTP/1.1 101 Switching Protocols` on the rebuilt image, so engine.io 4.1.2 accepts the overridden ws 7.5.15 with the new upgrade listener in place.
+
+**Lesson.** A DB update can turn an unrelated PR red: run #21 failed on code that hadn't changed since main's last green run. A scan is a snapshot of the code and the advisory data, so an old green run says nothing about the next one. Phase 9's Dependabot will keep the base images current, but npm CVE fixes still need this manual loop: update in range, add an override only where a parent pins a range, rebuild, rescan.

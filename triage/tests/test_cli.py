@@ -204,8 +204,10 @@ def test_error_writes_a_step_summary_too(tmp_path, capsys, monkeypatch):
     assert "## Triage: error (exit 2)" in summary.read_text(encoding="utf-8")
 
 
-def test_script_runs_as_a_file_from_the_repo_root(tmp_path):
+def test_script_runs_as_a_file_from_the_repo_root(tmp_path, monkeypatch):
     # `python3 triage/triage.py` puts triage/ first on sys.path; the script must still import the package.
+    # The subprocess inherits os.environ: without this, its error summary lands in the real CI step summary (D8).
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     completed = subprocess.run(
         [sys.executable, "triage/triage.py", str(tmp_path / "nope"), "--kev-file", str(FIXTURES / "kev.json"),
          "--offline", "--cache-dir", str(tmp_path / "cache")],
