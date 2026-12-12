@@ -1,6 +1,6 @@
 # Trivy DB drift fix (interlude before phase 9)
 
-Status: **Approved: 2026-12-12** · Branch: `trivy-drift-2026-12` (from `main`) · Blocks: phase 9 PR #8 (`phase-9-lockdown`) · Plan written 2026-12-12 · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: ✅ Done 2026-12-12 (approved 2026-12-12) · Branch: `trivy-drift-2026-12` (from `main`) · Blocks: phase 9 PR #8 (`phase-9-lockdown`) · Plan written 2026-12-12 · Pipeline: `.claude/rules/feature-pipeline.md`
 
 ## Context
 
@@ -103,7 +103,8 @@ All decisions D1–D8 were made by the user on 2026-12-12 through questions. D9 
     - Update `app/VENDORED.md` "Local changes" for every `app/` change: Dockerfile, both `package.json` and lockfile pairs, the listener.
     - Commit: to be committed.
 
-11. ▶ **S11 (you): review and merge.** Claude runs `code-reviewer` on the final state and fixes what it finds (via `implementer`); the user merges the PR. Then the user rebases `phase-9-lockdown` onto `main` and pushes; phase 9 resumes at S2 (see [phase-9-lockdown.md](phase-9-lockdown.md)).
+11. ✅ **S11 (you): review and merge.** Claude runs `code-reviewer` on the final state and fixes what it finds (via `implementer`); the user merges the PR. Then the user rebases `phase-9-lockdown` onto `main` and pushes; phase 9 resumes at S2 (see [phase-9-lockdown.md](phase-9-lockdown.md)).
+   - code-reviewer: no bugs or rule violations; 1 risk (WebSocket path untested) closed by a user check (HTTP 101), 3 wording nits fixed. Final CI run 48981778885 (PR #9): gate pass, 0 blocking, 76 waived, 0 warnings. `dast:10028` matched a finding in that run, which confirms D10. Merged as 560ae37 on 2026-12-12. `phase-9-lockdown` rebased onto it.
 
 ## Out of scope
 

@@ -66,16 +66,17 @@ Each step is one commit (D1) unless marked otherwise. Verification is in the **C
    - Result: zizmor 1.33.1 index digest verified = `sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516` (matches research). Offline JSON: 37 findings, exit 14 (30 `unpinned-uses` High/High, 7 `artipacked` Low/Low). Online (fine-grained throwaway token): `impostor-commit`, `known-vulnerable-actions`, `ref-confusion` clean. Auditor persona adds 8: `anonymous-definition` ×7 (jobs without `name:`) — noise, report only, not fixed; `concurrency-limits` ×1 — fixed by S3, not gated (user verdict 2026-12-12). actionlint 1.7.12: exit 0, no output. Files in `reports/phase9-before/` (gitignored).
    - Lessons for S8: an empty `GH_TOKEN` still switches zizmor online (gives 401); local online runs use a throwaway read-only token, never the `gh` token; zizmor rates `artipacked` Low but cannot see the `$RUNNER_TEMP` docker mounts.
 
-☐ **S1 D2** persist-credentials: `persist-credentials: false` on all 7 checkout steps. Split into three sub-steps; pushes for S1a and S1b are done by the user.
-   - ☐ **S1a** Add a temporary step right after `actions/checkout` in the `trivy` job, named "TEMP (phase 9 S1 proof): where is the checkout token?", with `run:`:
+✅ **S1 D2** persist-credentials: `persist-credentials: false` on all 7 checkout steps. Split into three sub-steps; pushes for S1a and S1b are done by the user.
+   - ✅ **S1a** Add a temporary step right after `actions/checkout` in the `trivy` job, named "TEMP (phase 9 S1 proof): where is the checkout token?", with `run:`:
      ```bash
      git config --show-origin --get-regexp '^includeif' || echo "no includeIf in .git/config"
      ls -la "$RUNNER_TEMP" | grep -i git-credentials || echo "no credentials file in RUNNER_TEMP"
      ```
      The step prints names only, never file contents. The user pushes and saves the log (expected: an `includeIf` line and a `git-credentials-*.config` file).
-   - ☐ **S1b** Add `persist-credentials: false` to all 7 `actions/checkout` steps (keep gitleaks' `fetch-depth: 0`). The user pushes; expected log: both "no …" lines; CI green.
-   - ☐ **S1c** Remove the TEMP step. The S1 commit contains only the `persist-credentials` change.
+   - ✅ **S1b** Add `persist-credentials: false` to all 7 `actions/checkout` steps (keep gitleaks' `fetch-depth: 0`). The user pushes; expected log: both "no …" lines; CI green.
+   - ✅ **S1c** Remove the TEMP step. The S1 commit contains only the `persist-credentials` change.
    - Check: CI green; zizmor `artipacked` gone; the two logs (S1a and S1b) saved for the S8 write-up.
+   - Result: commit `fbd2a0c` after the rebase onto main (was `dc4ba80`). Proof: run 48966616075 (before: the TEMP step showed the `git-credentials-*.config` file in `$RUNNER_TEMP`) and run 48967372969 (after: no credentials file). Run 48967372969's triage failure (29 rule-3 rows) was Trivy DB drift, fixed separately in [trivy-drift-2026-12.md](trivy-drift-2026-12.md) (PR #9).
 
 ☐ **S2 D3** SHA pins for all actions.
    - Check: `grep -nE 'uses: [^@]+@(v[0-9]|main|master)' .github/workflows/*.yml` returns nothing; every SHA re-verified; CI green; zizmor `unpinned-uses` gone (and `ref-version-mismatch` clean).
