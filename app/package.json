@@ -207,6 +207,17 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.57.1"
   },
+  "overrides": {
+    "engine.io": {
+      "ws": "7.5.15"
+    },
+    "engine.io-client": {
+      "ws": "7.5.15"
+    },
+    "ethers": {
+      "ws": "8.23.2"
+    }
+  },
   "engines": {
     "node": "22 - 26"
   },

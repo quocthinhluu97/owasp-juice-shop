@@ -95,6 +95,12 @@
     },
     "@angular/forms": {
       "zod": "^4.6.6"
+    },
+    "@ethersproject/providers": {
+      "ws": "8.23.2"
+    },
+    "engine.io-client": {
+      "ws": "7.5.15"
     }
   },
   "allowScripts": {
