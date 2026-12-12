@@ -190,6 +190,8 @@ Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 8. ☐ Optional deploy with OIDC: **publish the image only** (e.g. to a private registry, assuming a cloud role scoped to this repo and branch). **Never run Juice Shop anywhere reachable from the internet** (`ground-rules.md`).
 9. ☐ Write `docs/findings/pipeline-hardening.md`: before and after Checkov/zizmor results.
 
+Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), approved 2026-12-12
+
 ---
 
 ## Open decisions
