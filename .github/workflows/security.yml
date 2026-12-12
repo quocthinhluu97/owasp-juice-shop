@@ -26,7 +26,12 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Every checkout turns off persisted credentials. Since v6, checkout otherwise writes the job
+      # token to $RUNNER_TEMP/git-credentials-*.config, and the gitleaks and trivy jobs mount
+      # $RUNNER_TEMP into scanner containers. No step needs git credentials after checkout.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Build image
         run: docker build -t juice-shop:ci ./app
@@ -53,6 +58,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history; the default (1) would scan only the last commit
+          persist-credentials: false
 
       # --exit-code 0: findings don't fail the job, triage decides.
       # --log-opts: scan everything reachable from the commit being built (its full history), not
@@ -121,6 +127,8 @@ jobs:
       TRIVY_IMAGE: aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
@@ -220,6 +228,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Registry rulesets, fetched at scan time (so results can change between runs of the same
       # commit; see docs/findings/semgrep.md). --metrics=off: nothing is sent to Semgrep.
@@ -296,6 +306,8 @@ jobs:
       CHECKOV_IMAGE: bridgecrew/checkov:3.3.22@sha256:617c76e3f9b1f7907ebca9abb6b9d746844edcb48e9bd775e4692c69c1c6ac47
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Frameworks, skip-paths, and soft-fail are controlled via .checkov.yaml (single source of truth).
       # --soft-fail is also specified on the command line to guarantee scan jobs never fail on
@@ -423,6 +435,8 @@ jobs:
       ZAP_MIN_RULES: 67
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
@@ -612,6 +626,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
