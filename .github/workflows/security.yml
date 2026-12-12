@@ -19,11 +19,13 @@ on:
 
 permissions: {}
 
-# A new push to a PR cancels the run it supersedes. Pushes to main are never cancelled, so every
-# main commit gets a full scan and its own triage verdict (D4, phase 9).
+# A new push to a PR cancels the run it supersedes. Pushes to main are never cancelled: each gets its
+# own group (keyed by commit SHA), so every main commit gets a full scan and its own triage verdict
+# (D4, phase 9). cancel-in-progress stays a literal: with an expression there, Checkov 3.3.22
+# silently skipped this file as an invalid workflow (run #29; the coverage check caught it).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   build:
