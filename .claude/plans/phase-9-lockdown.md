@@ -163,13 +163,14 @@ Each step is one commit (D1) unless marked otherwise. Verification is in the **C
      - D16(b) uses `--no-ignores`, not a grep. Checked 2026-12-13 anyway: the only `zizmor: ignore` text in `.github/workflows/` is the explanatory comment at `security.yml:649`. The S9 permission comments explain permissions; they are not zizmor ignores, and the finding was fixed, not waived.
    - Result: committed as `2b94f28`, merged to `main` via PR #8, and run 49103338624 on `main` green.
 
-☐ **S10 (you)** Post-merge checks and phase 9 close-out (follow-up PR on branch `phase-9-followup`).
+✅ **S10 (you)** Post-merge checks and phase 9 close-out (follow-up PR on branch `phase-9-followup`).
    - (you) Check the first CI run on `main`. Done: run 49103338624, green (5m16s), the merge commit of PR #8.
    - (you) Check the Dependabot tab. Done: 3 entries (`.github/workflows/security.yml` github-actions, `app/Dockerfile` docker, `triage/requirements.txt` pip). Docker job warning: cooldown not applied (see D5d). Docker opened PR #10 (see D20).
    - (you) Check the first code-scanning upload on `main` (Security → Code scanning, `branch:main`: tools Semgrep OSS, checkov, zizmor; open-alert count). Done: merge run 49103338624 uploaded; `branch:main` shows 38 open alerts (same as PR #8); Tool filter lists Semgrep OSS, checkov and zizmor (zizmor 0 alerts).
    - implementer: D20 (`dependabot.yml` ignore with a reason comment; a Manual bumps row in `local-scanning.md`); fill the two "TODO (after merge)" cells in `docs/findings/pipeline-hardening.md` (lines 51–52) with the results; add the PR #10 stage-mismatch lesson and the docker-cooldown limit to the write-up.
    - plan-writer: mark S9 and S10 ✅ and phase 9 ✅ in `roadmap.md`; record the open follow-up "ZAP Client Spider coverage of the 10028 open-redirect link" in the roadmap.
    - Check: `code-reviewer` clean review; CI green on the follow-up PR; the user closes PR #10.
+   - Result: follow-up PR on branch phase-9-followup, CI run 49105142082 success; PR #10 closed (state CLOSED) with a pointer to D20.
 
 ---
 

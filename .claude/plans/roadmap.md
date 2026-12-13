@@ -177,7 +177,7 @@ Candidates (final picks once the phases above have real data):
 For each: re-run the scanner and show the finding is gone; triage should report it resolved.
 
 ## Phase 9: Lock down the pipeline ✅
-Plan: [phase-9-lockdown.md](phase-9-lockdown.md) — approved 2026-12-12; done 2026-12-13 (S10 close-out pending, see below)
+Plan: [phase-9-lockdown.md](phase-9-lockdown.md) — approved 2026-12-12; done 2026-12-13 (S10 done, see below)
 
 Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 
@@ -193,7 +193,7 @@ Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 
 Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), ✅ done 2026-12-12 (PR #9)
 
-**Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 closes when that PR's CI is green and PR #10 is closed.
+**Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 is done: CI run 49105142082 success, PR #10 closed.
 
 **Open follow-up:** ZAP Client Spider coverage of the 10028 open-redirect link.
 
