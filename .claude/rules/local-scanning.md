@@ -74,7 +74,7 @@ Notes for Linux:
 
 ## Manual bumps (not in Dependabot)
 
-Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` and `triage/requirements.txt` (see `.github/dependabot.yml`). It can't see the items below, so check them by hand, e.g. when a Dependabot PR lands. The `<ver>` placeholders in the commands above are not pins: use the values from `security.yml`. To list every image pin: `grep -n '@sha256:' .github/workflows/security.yml`.
+Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` (except Node majors, ignored by phase 9 D20) and `triage/requirements.txt` (see `.github/dependabot.yml`). The items below are bumped by hand: Dependabot either can't see them or is told to ignore them. Check them by hand, e.g. when a Dependabot PR lands. The `<ver>` placeholders in the commands above are not pins: use the values from `security.yml`. To list every image pin: `grep -n '@sha256:' .github/workflows/security.yml`.
 
 | Item | Pinned in | New version | Re-verify digest |
 |---|---|---|---|
@@ -86,6 +86,7 @@ Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` and `triage/requirem
 | ZAP add-on `pscanrulesBeta-beta-50.zap` | URL and SHA-256 in `security.yml` (env `ZAP_BETA_URL`, `ZAP_BETA_SHA256`) and in the ZAP block above (`curl` URL, `ZAP_BETA_SHA256`, file name in `ADDON`) | `gh api repos/zaproxy/zap-extensions/releases --jq '.[].tag_name' \| grep pscanrulesBeta \| head`; check the release notes name a supported ZAP version | not a container: download, then `sha256sum` the file and compare with `ZAP_BETA_SHA256` in both places |
 | zizmor `ghcr.io/zizmorcore/zizmor:1.33.1` | `security.yml`, zizmor job | `gh api repos/zizmorcore/zizmor/releases/latest --jq .tag_name` | `docker buildx imagetools inspect ghcr.io/zizmorcore/zizmor:1.33.1`, compare `Digest:`. Confirm the five rule 7 audit idents (`unpinned-uses`, `artipacked`, `template-injection`, `dangerous-triggers`, `excessive-permissions`) still exist in the new version's audit docs. |
 | actionlint `rhysd/actionlint:1.7.12` (local only, D12) | not in CI; run by hand in S0 and S9 | `gh api repos/rhysd/actionlint/releases/latest --jq .tag_name` | `docker buildx imagetools inspect rhysd/actionlint:1.7.12`, compare `Digest:` |
+| Node major, both `FROM` lines (phase 9 D20; both must move together) | `app/Dockerfile:1` (installer `node:24.24.0-trixie@sha256:…`) and `app/Dockerfile:21` (runtime `gcr.io/distroless/nodejs24-debian13:nonroot@sha256:…`) | stay inside `engines.node` in `app/package.json` (currently `22 - 26`), and check that a `gcr.io/distroless/nodejsNN-debian13` image exists for the target major | `docker buildx imagetools inspect` on both images (`node:NN.x.y-trixie` and `gcr.io/distroless/nodejsNN-debian13:nonroot`), compare `Digest:`. Then `grep -n '@sha256:' app/Dockerfile` shows the new digests on lines 1 and 21; rebuild, rescan (Trivy image) and read the triage diff |
 | KEV feed URL | `triage/enrich.py:20` (not versioned; fetched at run time) | none: check the URL still serves the catalog (`curl -sfI <url>`) | n/a |
 
 After a bump: change the tag and digest in every place the table lists, then run `grep -n '@sha256:' .github/workflows/security.yml` to confirm the old digest is gone, and rerun the scanner locally if the version changed.
