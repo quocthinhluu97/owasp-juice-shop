@@ -37,19 +37,19 @@ the "Trivy DB drift" section of `trivy.md`.
 
 ## Before and after
 
-"Before" is the S0 baseline (before the first phase 9 commit). "After" is the state at the end of S7.
-Cells marked **TODO (S9)** are reruns for the S9 step and are filled in by the user.
+"Before" is the S0 baseline (before the first phase 9 commit). "After" is the state at the end of S9 (local reruns on 2026-12-13; CI run IDs are named in each cell).
+Cells marked **TODO (after merge)** can only be checked once the S9 PR is merged to `main`.
 
 | Check | Before (S0) | After |
 |---|---|---|
 | zizmor 1.33.1, offline, regular persona (the rule 7 input) | 37 findings, exit 14: 30 `unpinned-uses` (High), 7 `artipacked` (Low) | 0 findings (`[]`): local dry run 2026-12-13, exit 0; CI run **49051871602** (end of S7, triage rule 7 passing; first passing run (S6): 49042568133) |
-| zizmor, online (the four online audits) | Three of four clean in S0 (`impostor-commit`, `known-vulnerable-actions`, `ref-confusion`). `stale-action-refs` had nothing to check, because no refs were SHA-pinned. The 37 offline findings are still there. zizmor's summary says "45 findings (8 suppressed)": the 8 are the auditor-only findings (7 `anonymous-definition`, 1 `concurrency-limits`) hidden by the regular persona, not ignore comments; there was no `zizmor.yml` and no ignore comment at S0 | **TODO (S9):** all four online audits, including `stale-action-refs`, now that every ref is SHA-pinned |
-| zizmor, auditor persona | 45 findings: 30 High, 8 Low, 7 informational. Extra: `anonymous-definition`: 7 in S0 (one per job without `name:`); 9 expected in S9, since zizmor and code-scanning add two jobs (informational, not fixed). `concurrency-limits` ×1 (Low, fixed by S3) | **TODO (S9)** |
-| actionlint 1.7.12 (local only, phase 9 D12) | exit 0, no output | **TODO (S9)** |
-| Checkov `github_actions` | All checks passing: 108 passed, 0 failed (phase 5 local run, before the Checkov job was in CI); 252 passed, 0 failed (phase 8 F3 local run, 3.3.22) | **TODO (S9)** (CI run from the S9 commit) |
+| zizmor, online (the four online audits) | Three of four clean in S0 (`impostor-commit`, `known-vulnerable-actions`, `ref-confusion`). `stale-action-refs` had nothing to check, because no refs were SHA-pinned. The 37 offline findings are still there. zizmor's summary says "45 findings (8 suppressed)": the 8 are the auditor-only findings (7 `anonymous-definition`, 1 `concurrency-limits`) hidden by the regular persona, not ignore comments; there was no `zizmor.yml` and no ignore comment at S0 | S9, `--no-config --no-ignores`, throwaway fine-grained read-only token: exit 0, "No findings to report. Good job! (10 suppressed)". All four online audits clean, including `stale-action-refs` on the SHA-pinned refs. The 10 suppressed are the auditor-only findings (the first auditor run, before the inline comments; see the auditor row) |
+| zizmor, auditor persona | 45 findings: 30 High, 8 Low, 7 informational. Extra: `anonymous-definition`: 7 in S0 (one per job without `name:`); 9 in S9, since zizmor and code-scanning add two jobs (informational, not fixed). `concurrency-limits` ×1 (Low, fixed by S3) | S9, offline: 9 findings, all `anonymous-definition` (informational). The first S9 run had 10: those 9 plus `undocumented-permissions` (Low) on the code-scanning job's `security-events: write` (`security.yml:738`). S9 fixed it with inline comments on that job's `contents: read` and `security-events: write` lines. `undocumented-permissions` is not a rule 7 audit, so only the auditor persona reports it |
+| actionlint 1.7.12 (local only, phase 9 D12) | exit 0, no output | S9: exit 0, no output |
+| Checkov `github_actions` | All checks passing: 108 passed, 0 failed (phase 5 local run, before the Checkov job was in CI); 252 passed, 0 failed (phase 8 F3 local run, 3.3.22) | 324 passed, 0 failed, 0 skipped (CI run **49100626080**, S8 commit `0de7c9c`). `dockerfile` framework in the same run: 308 passed, 2 failed (both CKV_DOCKER_2, report only, rule 5) |
 | Triage rule 7 (zizmor gate) | not present | passing in CI run 49051871602 (end of S7; first passing run (S6): 49042568133) |
-| Code scanning, zizmor category | not present | 0 alerts (S7, PR #8). **TODO (S9):** first upload on `main` after the merge |
-| Dependabot config | not present | **TODO (S9):** the Dependabot tab shows the config parsed, with 3 ecosystems, after the merge |
+| Code scanning, zizmor category | not present | 0 alerts (S7, PR #8). **TODO (after merge):** first upload on `main` after the merge |
+| Dependabot config | not present | **TODO (after merge):** the Dependabot tab shows the config parsed, with 3 ecosystems |
 
 ## What changed
 
@@ -62,6 +62,7 @@ Cells marked **TODO (S9)** are reruns for the S9 step and are filled in by the u
 | S5 (phase 9 D7) | `27194ed` | zizmor job: digest-pinned image, `--network none`, read-only repo mount, `--offline`, JSON output and a coverage check | Audits the workflows on every run. Findings never fail the job |
 | S6 (phase 9 D9-D11, D16) | `1d77f99` (plan status in `d78b7dc`) | Triage parser for zizmor, rule 7 (five audits, any severity), zizmor run with `--no-config --no-ignores` | Gate starts green and blocks regressions. Exceptions only in `triage/waivers.yaml` |
 | S7 (phase 9 D13, D17-D19) | `763d3fd` | `code-scanning` job uploads the Semgrep, Checkov and zizmor SARIF with repo-relative paths; only job with `security-events: write` | Alerts in the Security tab, with file links. Never gates (phase 9 D18) |
+| S9 (after the phase 9 D8/D12 reruns) | the S9 commit, which closes phase 9 | Inline comments on the code-scanning job's `contents: read` and `security-events: write` lines | Answers the auditor persona's `undocumented-permissions` (Low). No gate change |
 
 Workflow-level `permissions: {}` and `timeout-minutes` on every job were already in place before phase 9
 (see the plan's "Already in place" list).
@@ -105,7 +106,7 @@ offline and deterministic, so both outputs describe the same audit. Triage reads
 In S0, `GH_TOKEN=""` was enough to switch zizmor to its online audits, which then failed with 401.
 The job passes no token at all: GitHub does not set `GH_TOKEN` for `run:` steps, and `docker run`
 passes no host environment without `-e`. Local online runs use a throwaway, fine-grained, read-only
-token, never the `gh` CLI token (phase 9 D8 amendment, S0).
+token, never the `gh` CLI token (phase 9 D8 amendment, S0). A second S9 lesson: with `--user "$(id -u):$(id -g)"` the container's HOME is `/`, and the online audits cache GitHub API responses there. The first S9 online attempt exited 1 with `Cache error: Failed to create cache directory … at /.cache/zizmor/tmp`. `-e HOME=/tmp` fixed it.
 
 **6. Code scanning shows CKV_DOCKER_2 as "Error"; triage does not gate it.**
 Checkov's SARIF level is `error` for every failed check (`checkov.md`: severity is null without an
@@ -119,9 +120,10 @@ Only `triage` is a required check on `main` (phase 9 D18), so a red `code-scanni
   supersedes, so a superseded PR run shows triage as skipped (`if: !cancelled()`).
 - Pushes to `main` get a group per commit SHA, so no main run is cancelled, and each commit keeps its own
   triage verdict.
-- **Not observed directly.** Two quick pushes to the PR were not made during S3, so the cancellation of a
-  superseded run has not been seen in a run log. **TODO (S9):** cite a cancelled PR run ID if one exists,
-  or record that none was observed.
+- **Observed on a superseded PR run.** Run **48985637283** (#29) shows `cancelled`. It was still running when
+  the fix `0b774da` pushed run #30, and the concurrency group cancelled it. Its Checkov job had already failed
+  its coverage check (Lesson 1). This is a cancel of a superseded PR run. A `main` push not being cancelled
+  still can't be observed until after the merge.
 
 ## Decisions not taken, and out of scope
 
@@ -132,12 +134,14 @@ Only `triage` is a required check on `main` (phase 9 D18), so a red `code-scanni
   image nobody should run. Alternative, for a later plan: a cloud registry with OIDC and a protected
   GitHub Environment.
 - **Phase 9 D15, out of scope:**
-  - `cache-mode`: the default for `pull_request` is undocumented. **TODO (S9):** record whether
-    `Save Trivy DB` and `Save KEV cache` saved on a PR run (cite the run ID).
+  - `cache-mode`: the default for `pull_request` is undocumented. On PR run **49100626080**, `Save Trivy DB`
+    saved (`Cache saved with key: trivy-db-2026-12-13T07-11-10…`), so the default does save on `pull_request`
+    runs. `Save KEV cache` was skipped by its own condition: it saves only when the new key differs from the
+    restored one, and this run reused the 2026-12-12 cache, so it says nothing about `cache-mode`.
   - The unpinned `npm install -g typescript@^6.0.3` and the cyclonedx range in `app/Dockerfile` (build
     stage supply chain; a later phase).
   - Fork-PR approval setting: already set in phase 8 (phase 8 D14).
-- **zizmor `anonymous-definition` (informational): 7 in S0, one per job without `name:`; 9 expected in S9, since zizmor and code-scanning add two jobs.** Informational,
+- **zizmor `anonymous-definition` (informational): 7 in S0, one per job without `name:`; 9 in S9, since zizmor and code-scanning add two jobs.** Informational,
   not in rule 7, and not fixed. It is noise for this project.
 
 ## How to reproduce
