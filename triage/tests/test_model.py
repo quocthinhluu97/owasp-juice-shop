@@ -76,6 +76,21 @@ def test_checkov_mapped_values(raw, expected):
     assert map_severity("checkov", raw) == expected
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("High", "high"), ("Medium", "medium"), ("Low", "low"), ("Informational", "info")],
+)
+def test_zizmor_mapped_values(raw, expected):
+    assert map_severity("zizmor", raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["Unknown", "HIGH", "high", None])
+def test_zizmor_unmapped_value_raises(raw):
+    # zizmor's "Unknown" is left unmapped on purpose: a new value is reviewed, not guessed.
+    with pytest.raises(UnknownSeverityError):
+        map_severity("zizmor", raw)
+
+
 def test_checkov_unknown_value_raises():
     with pytest.raises(UnknownSeverityError, match="BOGUS"):
         map_severity("checkov", "BOGUS")

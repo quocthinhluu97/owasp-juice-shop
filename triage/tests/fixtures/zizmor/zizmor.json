@@ -1,0 +1,520 @@
+[
+  {
+    "ident": "artipacked",
+    "desc": "credential persistence through GitHub Actions artifacts",
+    "url": "https://docs.zizmor.sh/audits/#artipacked",
+    "determinations": {
+      "confidence": "Low",
+      "severity": "Low",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "does not set persist-credentials: false",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 28,
+              "column": 8
+            },
+            "end_point": {
+              "row": 28,
+              "column": 33
+            },
+            "offset_span": {
+              "start": 1165,
+              "end": 1190
+            }
+          },
+          "feature": "uses: actions/checkout@v7",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": [
+      {
+        "title": "set persist-credentials: false",
+        "key": {
+          "Local": {
+            "verbatim_path": "/repo/.github/workflows/security.yml"
+          }
+        },
+        "disposition": "unsafe"
+      }
+    ]
+  },
+  {
+    "ident": "artipacked",
+    "desc": "credential persistence through GitHub Actions artifacts",
+    "url": "https://docs.zizmor.sh/audits/#artipacked",
+    "determinations": {
+      "confidence": "Low",
+      "severity": "Low",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "does not set persist-credentials: false",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "gitleaks"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 52,
+              "column": 8
+            },
+            "end_point": {
+              "row": 67,
+              "column": 82
+            },
+            "offset_span": {
+              "start": 1939,
+              "end": 3156
+            }
+          },
+          "feature": "uses: actions/checkout@v7\n        with:\n          fetch-depth: 0 # full history; the default (1) would scan only the last commit\n\n      # --exit-code 0: findings don't fail the job, triage decides.\n      # --log-opts: scan everything reachable from the commit being built (its full history), not\n      #   `--all` refs: fetch-depth 0 also fetches other branches, whose secrets aren't this build's.\n      #   --diff-filter=tuxdb is gitleaks' default, which a custom --log-opts would otherwise drop.\n      # --user: run as the runner's UID, so git sees the repo as ours and files aren't root-owned.\n      # --exit-code 0 also hides git errors: gitleaks then logs ERR, scans 0 commits and writes a\n      #   valid, empty report. The checks below turn that into a failure, so an empty report\n      #   always means \"no findings\", never \"nothing was scanned\".\n      # No --redact: triage fingerprints secrets as rule + file + sha256(secret)\n      #   (.claude/rules/triage-script.md), and a redacted report would give every finding the same\n      #   hash. The raw report stays in $RUNNER_TEMP; only a copy with each secret replaced by its\n      #   sha256 and the matched text removed goes into reports/ and the artifact.",
+          "comments": [
+            "# full history; the default (1) would scan only the last commit",
+            "# --exit-code 0: findings don't fail the job, triage decides.",
+            "# --log-opts: scan everything reachable from the commit being built (its full history), not",
+            "#   `--all` refs: fetch-depth 0 also fetches other branches, whose secrets aren't this build's.",
+            "#   --diff-filter=tuxdb is gitleaks' default, which a custom --log-opts would otherwise drop.",
+            "# --user: run as the runner's UID, so git sees the repo as ours and files aren't root-owned.",
+            "# --exit-code 0 also hides git errors: gitleaks then logs ERR, scans 0 commits and writes a",
+            "#   valid, empty report. The checks below turn that into a failure, so an empty report",
+            "#   always means \"no findings\", never \"nothing was scanned\".",
+            "# No --redact: triage fingerprints secrets as rule + file + sha256(secret)",
+            "#   (.claude/rules/triage-script.md), and a redacted report would give every finding the same",
+            "#   hash. The raw report stays in $RUNNER_TEMP; only a copy with each secret replaced by its",
+            "#   sha256 and the matched text removed goes into reports/ and the artifact."
+          ]
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": [
+      {
+        "title": "set persist-credentials: false",
+        "key": {
+          "Local": {
+            "verbatim_path": "/repo/.github/workflows/security.yml"
+          }
+        },
+        "disposition": "unsafe"
+      }
+    ]
+  },
+  {
+    "ident": "unpinned-uses",
+    "desc": "unpinned action reference",
+    "url": "https://docs.zizmor.sh/audits/#unpinned-uses",
+    "determinations": {
+      "confidence": "High",
+      "severity": "High",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "this step",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Hidden"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 28,
+              "column": 8
+            },
+            "end_point": {
+              "row": 28,
+              "column": 33
+            },
+            "offset_span": {
+              "start": 1165,
+              "end": 1190
+            }
+          },
+          "feature": "uses: actions/checkout@v7",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "action is not pinned to a hash (required by blanket policy)",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              },
+              {
+                "Key": "uses"
+              }
+            ]
+          },
+          "feature_kind": {
+            "Subfeature": {
+              "after": 0,
+              "fragment": {
+                "Raw": "actions/checkout@v7"
+              }
+            }
+          },
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 28,
+              "column": 14
+            },
+            "end_point": {
+              "row": 28,
+              "column": 33
+            },
+            "offset_span": {
+              "start": 1171,
+              "end": 1190
+            }
+          },
+          "feature": "actions/checkout@v7",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "unpinned-uses",
+    "desc": "unpinned action reference",
+    "url": "https://docs.zizmor.sh/audits/#unpinned-uses",
+    "determinations": {
+      "confidence": "High",
+      "severity": "High",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "this step",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 3
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Hidden"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 38,
+              "column": 8
+            },
+            "end_point": {
+              "row": 44,
+              "column": 68
+            },
+            "offset_span": {
+              "start": 1557,
+              "end": 1818
+            }
+          },
+          "feature": "uses: actions/upload-artifact@v7\n        with:\n          name: juice-shop-image\n          path: ${{ runner.temp }}/juice-shop.tar\n          if-no-files-found: error\n          retention-days: 1\n          compression-level: 0 # image layers are already compressed",
+          "comments": [
+            "# image layers are already compressed"
+          ]
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "action is not pinned to a hash (required by blanket policy)",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "build"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 3
+              },
+              {
+                "Key": "uses"
+              }
+            ]
+          },
+          "feature_kind": {
+            "Subfeature": {
+              "after": 0,
+              "fragment": {
+                "Raw": "actions/upload-artifact@v7"
+              }
+            }
+          },
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 38,
+              "column": 14
+            },
+            "end_point": {
+              "row": 38,
+              "column": 40
+            },
+            "offset_span": {
+              "start": 1563,
+              "end": 1589
+            }
+          },
+          "feature": "actions/upload-artifact@v7",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  },
+  {
+    "ident": "unpinned-uses",
+    "desc": "unpinned action reference",
+    "url": "https://docs.zizmor.sh/audits/#unpinned-uses",
+    "determinations": {
+      "confidence": "High",
+      "severity": "High",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "this step",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "gitleaks"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Hidden"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 52,
+              "column": 8
+            },
+            "end_point": {
+              "row": 67,
+              "column": 82
+            },
+            "offset_span": {
+              "start": 1939,
+              "end": 3156
+            }
+          },
+          "feature": "uses: actions/checkout@v7\n        with:\n          fetch-depth: 0 # full history; the default (1) would scan only the last commit\n\n      # --exit-code 0: findings don't fail the job, triage decides.\n      # --log-opts: scan everything reachable from the commit being built (its full history), not\n      #   `--all` refs: fetch-depth 0 also fetches other branches, whose secrets aren't this build's.\n      #   --diff-filter=tuxdb is gitleaks' default, which a custom --log-opts would otherwise drop.\n      # --user: run as the runner's UID, so git sees the repo as ours and files aren't root-owned.\n      # --exit-code 0 also hides git errors: gitleaks then logs ERR, scans 0 commits and writes a\n      #   valid, empty report. The checks below turn that into a failure, so an empty report\n      #   always means \"no findings\", never \"nothing was scanned\".\n      # No --redact: triage fingerprints secrets as rule + file + sha256(secret)\n      #   (.claude/rules/triage-script.md), and a redacted report would give every finding the same\n      #   hash. The raw report stays in $RUNNER_TEMP; only a copy with each secret replaced by its\n      #   sha256 and the matched text removed goes into reports/ and the artifact.",
+          "comments": [
+            "# full history; the default (1) would scan only the last commit",
+            "# --exit-code 0: findings don't fail the job, triage decides.",
+            "# --log-opts: scan everything reachable from the commit being built (its full history), not",
+            "#   `--all` refs: fetch-depth 0 also fetches other branches, whose secrets aren't this build's.",
+            "#   --diff-filter=tuxdb is gitleaks' default, which a custom --log-opts would otherwise drop.",
+            "# --user: run as the runner's UID, so git sees the repo as ours and files aren't root-owned.",
+            "# --exit-code 0 also hides git errors: gitleaks then logs ERR, scans 0 commits and writes a",
+            "#   valid, empty report. The checks below turn that into a failure, so an empty report",
+            "#   always means \"no findings\", never \"nothing was scanned\".",
+            "# No --redact: triage fingerprints secrets as rule + file + sha256(secret)",
+            "#   (.claude/rules/triage-script.md), and a redacted report would give every finding the same",
+            "#   hash. The raw report stays in $RUNNER_TEMP; only a copy with each secret replaced by its",
+            "#   sha256 and the matched text removed goes into reports/ and the artifact."
+          ]
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/repo/.github/workflows/security.yml"
+            }
+          },
+          "annotation": "action is not pinned to a hash (required by blanket policy)",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "gitleaks"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              },
+              {
+                "Key": "uses"
+              }
+            ]
+          },
+          "feature_kind": {
+            "Subfeature": {
+              "after": 0,
+              "fragment": {
+                "Raw": "actions/checkout@v7"
+              }
+            }
+          },
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 52,
+              "column": 14
+            },
+            "end_point": {
+              "row": 52,
+              "column": 33
+            },
+            "offset_span": {
+              "start": 1945,
+              "end": 1964
+            }
+          },
+          "feature": "actions/checkout@v7",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  }
+]

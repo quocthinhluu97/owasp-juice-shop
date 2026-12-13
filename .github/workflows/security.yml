@@ -1,15 +1,16 @@
 # Build the Juice Shop image, run the security scanners, then decide pass/fail.
 # Phase 1: build. Phase 2: gitleaks. Phase 3: trivy. Phase 4: semgrep. Phase 5: checkov. Phase 6: zap.
-# Phase 7: triage. Scan jobs never fail on findings: they upload their report as an artifact.
-# The triage job runs after all five scans and reads their artifacts; it is the only job that
-# decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
+# Phase 7: triage. Phase 9: zizmor. Scan jobs never fail on findings: they upload their report as an artifact.
+# The triage job runs after all scan jobs (the five scanners and zizmor) and reads their artifacts;
+# it is the only job that decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
+# The code-scanning job uploads the Semgrep, Checkov and zizmor SARIF to code scanning; it never gates.
 #
-# Deliberately not hardened yet (phase 9, .claude/rules/ci-workflows.md): actions use version tags
-# (not commit SHAs), checkout keeps its credentials, and there is no concurrency group. Phase 5
-# (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
-# SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
-# will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
-# would burn them.
+# Phase 9 hardening (docs/findings/pipeline-hardening.md): checkout never persists credentials, every
+# action is pinned to a full commit SHA and kept current by Dependabot, a concurrency group cancels
+# superseded PR runs, zizmor audits these workflows and triage gates it (rule 7), and SARIF goes to
+# code scanning from one job with security-events: write.
+# Already in place before phase 9: permissions: {} at the workflow level, and timeout-minutes on every
+# job (the default is 360 minutes, and a hung npm install would burn them).
 name: security
 
 on:
@@ -19,6 +20,14 @@ on:
 
 permissions: {}
 
+# A new push to a PR cancels the run it supersedes. Pushes to main are never cancelled: each gets its
+# own group (keyed by commit SHA), so every main commit gets a full scan and its own triage verdict
+# (D4, phase 9). cancel-in-progress stays a literal: with an expression there, Checkov 3.3.22
+# silently skipped this file as an invalid workflow (run #29; the coverage check caught it).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -26,7 +35,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      # Every checkout turns off persisted credentials. Since v6, checkout otherwise writes the job
+      # token to $RUNNER_TEMP/git-credentials-*.config, and the gitleaks and trivy jobs mount
+      # $RUNNER_TEMP into scanner containers. No step needs git credentials after checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build image
         run: docker build -t juice-shop:ci ./app
@@ -36,7 +50,7 @@ jobs:
       - name: Save image
         run: docker save juice-shop:ci -o "$RUNNER_TEMP/juice-shop.tar"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}/juice-shop.tar
@@ -50,9 +64,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history; the default (1) would scan only the last commit
+          persist-credentials: false
 
       # --exit-code 0: findings don't fail the job, triage decides.
       # --log-opts: scan everything reachable from the commit being built (its full history), not
@@ -104,7 +119,7 @@ jobs:
           EOF
           rm -f "$RUNNER_TEMP/gitleaks-raw.json"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gitleaks-report
           path: reports/gitleaks.json
@@ -120,9 +135,11 @@ jobs:
     env:
       TRIVY_IMAGE: aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}
@@ -134,7 +151,7 @@ jobs:
       # per-layer scan cache (fanal/) would grow with every rebuild of the image.
       - name: Restore Trivy DB
         id: db-restore
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/trivy/db
           key: trivy-db-restore # never saved under this name; restore-keys picks the newest
@@ -180,7 +197,7 @@ jobs:
           done
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-reports
           path: |
@@ -191,7 +208,7 @@ jobs:
 
       # A report that failed the coverage check is still useful for debugging. It's uploaded
       # under a different name so triage can never mistake it for a good one.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: trivy-reports-incomplete
@@ -208,7 +225,7 @@ jobs:
 
       - name: Save Trivy DB
         if: steps.db-restore.outputs.cache-matched-key != steps.db-version.outputs.key
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/trivy/db
           key: ${{ steps.db-version.outputs.key }}
@@ -219,7 +236,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Registry rulesets, fetched at scan time (so results can change between runs of the same
       # commit; see docs/findings/semgrep.md). --metrics=off: nothing is sent to Semgrep.
@@ -270,7 +289,7 @@ jobs:
           jq -r '.results[].extra.severity' "$r" | sort | uniq -c
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-reports
           path: |
@@ -279,7 +298,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: semgrep-reports-incomplete
@@ -295,7 +314,9 @@ jobs:
     env:
       CHECKOV_IMAGE: bridgecrew/checkov:3.3.22@sha256:617c76e3f9b1f7907ebca9abb6b9d746844edcb48e9bd775e4692c69c1c6ac47
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Frameworks, skip-paths, and soft-fail are controlled via .checkov.yaml (single source of truth).
       # --soft-fail is also specified on the command line to guarantee scan jobs never fail on
@@ -384,7 +405,7 @@ jobs:
 
           exit "$fail"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checkov-reports
           path: |
@@ -395,7 +416,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: checkov-reports-incomplete
@@ -422,9 +443,11 @@ jobs:
       ZAP_MIN_ENDPOINTS: 100
       ZAP_MIN_RULES: 67
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: juice-shop-image
           path: ${{ runner.temp }}
@@ -581,7 +604,7 @@ jobs:
         if: failure()
         run: docker logs juice 2>&1 || true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-report
           path: |
@@ -591,7 +614,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: zap-report-incomplete
@@ -599,21 +622,210 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Audits the workflow files with zizmor, offline (D7, D8 in .claude/plans/phase-9-lockdown.md).
+  # triage reads zizmor.json and gates on rule 7 (gating-policy.md). zizmor.sarif goes to code scanning.
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # --offline: no network calls, so the online audits (impostor-commit, known-vulnerable-actions,
+      #   ref-confusion, stale-action-refs) don't run here (D8). Run them by hand with a throwaway token.
+      # --no-exit-codes: findings exit 0, so this step fails only on a real error. Without it zizmor
+      #   exits 11-14 on findings (S0). Scan jobs never fail on findings.
+      # Stdout is the JSON report. zizmor's progress and errors go to stderr, kept as a log.
+      # No token: GitHub doesn't set GH_TOKEN for run steps, and docker run passes no host environment
+      #   into the container unless -e is given. Don't add -e GH_TOKEN or -e GITHUB_TOKEN: even an empty
+      #   token switches zizmor online (S0).
+      # --network none and the read-only mount: the container can't reach the network or write the repo.
+      # --no-config --no-ignores: exceptions go only in triage/waivers.yaml, with a reason, owner and expiry
+      #   (D11, D16). zizmor's own ignores (a zizmor.yml, or a "zizmor: ignore" comment in a workflow) have
+      #   none of those, so zizmor reads no config and honours no ignore comment here.
+      - name: Audit workflows
+        run: |
+          set -euo pipefail
+          mkdir -p reports/zizmor
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$PWD:/repo:ro" \
+            "$ZIZMOR_IMAGE" \
+            --offline --persona regular --no-config --no-ignores --format json --no-exit-codes /repo/.github/workflows/ \
+            >reports/zizmor/zizmor.json 2>reports/zizmor/zizmor-stderr.log || rc=$?
+          cat reports/zizmor/zizmor-stderr.log >&2
+          exit "$rc"
+
+      # Second run, for code scanning (D13). zizmor 1.33.1 takes one --format per run, so the SARIF
+      # comes from the same audit flags with --format sarif. The JSON above is still what triage reads.
+      # -w /repo and the relative input are kept, but they don't make the URIs repo-relative: zizmor
+      #   writes them relative to the input dir (security.yml). The code-scanning job prefixes
+      #   .github/workflows/ before upload (D19). The JSON run's /repo/ prefix is the one triage strips.
+      # Exit handling is the same as the JSON run: findings exit 0, so only a real error fails this step.
+      - name: Audit workflows (SARIF)
+        run: |
+          set -euo pipefail
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$PWD:/repo:ro" -w /repo \
+            "$ZIZMOR_IMAGE" \
+            --offline --persona regular --no-config --no-ignores --format sarif --no-exit-codes .github/workflows/ \
+            >reports/zizmor/zizmor.sarif 2>reports/zizmor/zizmor-sarif-stderr.log || rc=$?
+          cat reports/zizmor/zizmor-sarif-stderr.log >&2
+          exit "$rc"
+
+      # The report must be a JSON array (findings or none), and zizmor's log must name every workflow
+      # file in .github/workflows/. A file zizmor skipped would leave no error, only a missing name.
+      - name: Check scan coverage
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          fail=0
+          if ! jq -e 'type == "array"' reports/zizmor/zizmor.json >/dev/null 2>&1; then
+            echo "::error::zizmor.json is not a JSON array"; fail=1
+          fi
+          # The SARIF for code scanning (D13) must exist and parse as SARIF with exactly one run.
+          if [ ! -f reports/zizmor/zizmor.sarif ] || ! jq -e '.runs | type == "array" and length == 1' reports/zizmor/zizmor.sarif >/dev/null 2>&1; then
+            echo "::error::zizmor.sarif is missing or does not have exactly one run"; fail=1
+          fi
+          workflows=(.github/workflows/*.yml)
+          [ "${#workflows[@]}" -gt 0 ] || { echo "::error::no workflow files found"; fail=1; }
+          for f in "${workflows[@]}"; do
+            grep -qF "$(basename "$f")" reports/zizmor/zizmor-stderr.log \
+              || { echo "::error::zizmor did not audit $f"; fail=1; }
+            grep -qF "$(basename "$f")" reports/zizmor/zizmor-sarif-stderr.log \
+              || { echo "::error::zizmor SARIF run did not audit $f"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] && echo "zizmor: $(jq 'length' reports/zizmor/zizmor.json) findings, ${#workflows[@]} workflow file(s) audited"
+          exit "$fail"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zizmor-report
+          path: |
+            reports/zizmor/zizmor.json
+            reports/zizmor/zizmor-stderr.log
+            reports/zizmor/zizmor.sarif
+            reports/zizmor/zizmor-sarif-stderr.log
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: zizmor-report-incomplete
+          path: reports/zizmor/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Uploads the Semgrep, Checkov and zizmor SARIF to code scanning (D13). The only job with
+  # security-events: write, because only it uploads. Fork PRs are skipped: their tokens are read-only,
+  # so the upload would fail. It never gates: it isn't in triage's needs, and triage is the only gate.
+  # Branch protection on main requires only the triage check (D18), so a red job here (an upload API
+  # error, or a failed scan leaving no SARIF) never blocks a merge.
+  code-scanning:
+    needs: [semgrep, checkov, zizmor]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout, for upload-sarif's repo context
+      security-events: write # upload SARIF to code scanning (phase 9 D13); the only job with it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same paths as the triage job (its download steps). continue-on-error: a scan job that failed
+      # uploads no artifact. That download fails here. For Checkov and zizmor the rewrite step then
+      # fails, and a failed rewrite skips its upload. Semgrep has no rewrite, so its upload fails on
+      # the missing file. The other tools' uploads still run.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: semgrep-reports
+          path: reports
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: checkov-reports
+          path: reports/checkov
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: zizmor-report
+          path: reports/zizmor
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() }}
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: semgrep
+
+      # Checkov runs with the repo at /src, so its SARIF URIs are src/app/Dockerfile. Strip the prefix
+      # so alerts attach to repo files (D17). Only the upload reads the rewritten copy. The guard
+      # fails the step if any URI still starts with src/ or /.
+      - name: Make Checkov SARIF repo-relative
+        id: checkov-sarif
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          jq '(.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri) |= sub("^/?src/"; "")' \
+            reports/checkov/results_sarif.sarif > reports/checkov/results_sarif.repo.sarif
+          bad=$(jq '[.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri | select(type == "string" and test("^(src/|/)"))] | length' \
+            reports/checkov/results_sarif.repo.sarif)
+          [ "$bad" -eq 0 ] || { echo "::error::$bad Checkov SARIF URI(s) still start with src/ or /"; exit 1; }
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() && steps.checkov-sarif.outcome == 'success' }}
+        with:
+          sarif_file: reports/checkov/results_sarif.repo.sarif
+          category: checkov
+
+      # zizmor's SARIF URIs are relative to the input dir (security.yml), so this prefixes
+      # .github/workflows/ (D19). Anything already under that prefix is left alone. The guard fails
+      # the step unless every URI is a workflow file directly under .github/workflows/.
+      - name: Make zizmor SARIF repo-relative
+        id: zizmor-sarif
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          jq '(.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri) |= (if startswith(".github/workflows/") then . else ".github/workflows/" + . end)' \
+            reports/zizmor/zizmor.sarif > reports/zizmor/zizmor.repo.sarif
+          bad=$(jq '[.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri | select(type != "string" or (test("^\\.github/workflows/[^/]+\\.ya?ml$") | not))] | length' \
+            reports/zizmor/zizmor.repo.sarif)
+          [ "$bad" -eq 0 ] || { echo "::error::$bad zizmor SARIF URI(s) are not .github/workflows/<file>.yml"; exit 1; }
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() && steps.zizmor-sarif.outcome == 'success' }}
+        with:
+          sarif_file: reports/zizmor/zizmor.repo.sarif
+          category: zizmor
+
   # The only job that decides pass/fail (gating-policy.md). It runs after every scan job, and
   # `!cancelled()` rather than `always()`: a needed job that failed would otherwise skip this one,
   # and a cancelled run should stop. A scan job that failed leaves its artifact missing; triage then
   # exits 2 and names the missing file, so a missing report never reads as "no findings" (D17).
   triage:
-    needs: [gitleaks, trivy, semgrep, checkov, zap]
+    needs: [gitleaks, trivy, semgrep, checkov, zap, zizmor]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -632,35 +844,41 @@ jobs:
       # triage/triage.py). upload-artifact strips the common parent directory, so the files sit at
       # the top of each artifact. continue-on-error: a scan job that failed uploads nothing; this
       # step fails, the job goes on, and triage reports the missing file (exit 2).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: gitleaks-report
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: trivy-reports
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: semgrep-reports
           path: reports
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: checkov-reports
           path: reports/checkov
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: zap-report
           path: reports/zap
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: zizmor-report
+          path: reports/zizmor
 
       # KEV cache (D9): triage/.cache holds kev.json and its fetched_at sidecar (kev.json.meta).
       # The restore key is never saved, so restore-keys: kev- always restores the newest entry (the
@@ -668,7 +886,7 @@ jobs:
       # by the run date. triage reuses a cache up to 7 days old with a warning when the download fails.
       - name: Restore KEV cache
         id: kev-restore
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: triage/.cache
           key: kev-restore # never saved under this name; restore-keys picks the newest entry
@@ -702,13 +920,13 @@ jobs:
       # from the entry that was restored (no save when the cache was reused as it was).
       - name: Save KEV cache
         if: ${{ !cancelled() && steps.kev-save-key.outputs.key != '' && steps.kev-save-key.outputs.key != steps.kev-restore.outputs.cache-matched-key }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: triage/.cache
           key: ${{ steps.kev-save-key.outputs.key }}
 
       # Uploaded even when triage gated or errored, so the reason is in the artifact too.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: triage-report

@@ -25,6 +25,7 @@ from triage.parsers.gitleaks import parse_gitleaks  # noqa: E402
 from triage.parsers.semgrep import parse_semgrep  # noqa: E402
 from triage.parsers.trivy import parse_trivy  # noqa: E402
 from triage.parsers.zap import parse_rules, parse_zap  # noqa: E402
+from triage.parsers.zizmor import parse_zizmor  # noqa: E402
 from triage.policy import evaluate  # noqa: E402
 from triage.reachability import add_hints  # noqa: E402
 from triage.report import Result, append_step_summary, counts, render_markdown, write_json  # noqa: E402
@@ -35,7 +36,7 @@ EXIT_PASS, EXIT_GATE, EXIT_ERROR = 0, 1, 2
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="triage", description="Gate the build on the scanner reports (phase 7).")
-    p.add_argument("reports_dir", type=Path, help="directory with gitleaks.json, trivy-*.json, semgrep.json, checkov/, zap/")
+    p.add_argument("reports_dir", type=Path, help="directory with gitleaks.json, trivy-*.json, semgrep.json, checkov/, zap/, zizmor/")
     p.add_argument("--waivers", type=Path, default=Path("triage/waivers.yaml"), help="waiver file (default: %(default)s)")
     p.add_argument("--zap-rules", type=Path, default=Path(".zap/rules.tsv"), help="ZAP levels (default: %(default)s)")
     p.add_argument("--app", type=Path, default=Path("app"), help="app directory for reachability hints (default: %(default)s)")
@@ -53,6 +54,7 @@ def report_paths(reports: Path) -> dict[str, Path]:
         "semgrep": reports / "semgrep.json",
         "checkov": reports / "checkov" / "results_json.json",
         "zap": reports / "zap" / "zap.json",
+        "zizmor": reports / "zizmor" / "zizmor.json",
     }
 
 
@@ -68,6 +70,7 @@ def parse_all(reports: Path) -> list[Finding]:
     findings += parse_semgrep(paths["semgrep"])
     findings += parse_checkov(paths["checkov"])
     findings += parse_zap(paths["zap"])
+    findings += parse_zizmor(paths["zizmor"])
     return findings
 
 

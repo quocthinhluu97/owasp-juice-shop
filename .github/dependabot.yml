@@ -1,0 +1,39 @@
+# Dependabot version updates (phase 9 D5). GitHub reads this file from the default branch only.
+#
+# Covered:
+#   github-actions  "/"       SHA pins in .github/workflows/*.yml, one grouped PR per week
+#   docker          "/app"    FROM lines in app/Dockerfile. app/infrastructure/ and app/test/ are
+#                             not listed: challenge and upstream material, never built.
+#   pip             "/triage" triage/requirements.txt (the triage job runs pytest on the PR)
+#
+# Not covered, bumped by hand (see "Manual bumps" in .claude/rules/local-scanning.md):
+#   - scanner images pinned in .github/workflows/security.yml (env TRIVY_IMAGE, CHECKOV_IMAGE,
+#     ZAP_IMAGE, ZIZMOR_IMAGE, and the inline docker run lines for gitleaks and semgrep)
+#   - the ZAP pscanrulesBeta add-on (URL and SHA-256 in security.yml and local-scanning.md)
+#   - app/.dependabot/config.yml is upstream's Dependabot v1 file, which GitHub ignores; left untouched
+#
+# npm is not listed on purpose: app/ pins vulnerable versions deliberately (ground-rules.md, D5e).
+
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: "/app"
+    schedule:
+      interval: weekly
+    # app/docker-compose.test.yml (upstream smoke test, never built) pins bkimminich/juice-shop:latest.
+    # If Dependabot opens a PR for it, add an ignore entry for bkimminich/juice-shop here (D5b).
+
+  - package-ecosystem: pip
+    directory: "/triage"
+    schedule:
+      interval: weekly

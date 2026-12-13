@@ -22,11 +22,12 @@ Triage can't run on the local scans above: they aren't what CI writes (the local
 ```bash
 RUN=<run-id>   # a security.yml run: gh run list --workflow security.yml
 rm -rf reports/ci reports/ci-run   # start empty: a leftover file from an older run would hide a missing artifact
-gh run download "$RUN" --dir reports/ci -n gitleaks-report -n trivy-reports -n semgrep-reports -n checkov-reports -n zap-report
-mkdir -p reports/ci-run/checkov reports/ci-run/zap
+gh run download "$RUN" --dir reports/ci -n gitleaks-report -n trivy-reports -n semgrep-reports -n checkov-reports -n zap-report -n zizmor-report
+mkdir -p reports/ci-run/checkov reports/ci-run/zap reports/ci-run/zizmor
 cp reports/ci/gitleaks-report/gitleaks.json reports/ci/trivy-reports/trivy-image.json reports/ci/trivy-reports/trivy-fs.json reports/ci/semgrep-reports/semgrep.json reports/ci-run/
 cp reports/ci/checkov-reports/results_json.json reports/ci-run/checkov/
 cp reports/ci/zap-report/zap.json reports/ci-run/zap/
+cp reports/ci/zizmor-report/zizmor.json reports/ci-run/zizmor/
 python3 triage/triage.py reports/ci-run --waivers triage/waivers.yaml --zap-rules .zap/rules.tsv --app app/   # add --kev-file PATH --offline to skip the KEV download
 ```
 
@@ -70,3 +71,21 @@ Notes for Linux:
 - ZAP doesn't use a published port. Both steps above run on the `scan` network and ZAP targets `http://juice:3000`. `--internal` matters: without it the Client Spider followed an open redirect out to GitHub (see `docs/findings/zap.md`).
 - The add-on isn't in the repo and Dependabot can't see it. When you bump the ZAP image, check the zap-extensions releases for a pscanrulesBeta that supports the new ZAP version, then update the URL and SHA-256 here and `ZAP_BETA_URL` / `ZAP_BETA_SHA256` in `security.yml`. Without `-z "-silent"` the scan tries to download add-ons and fails on the internal network.
 - Containers that write into `reports/` may create root-owned files. Add `--user "$(id -u):$(id -g)"` where the image supports it, or `sudo chown -R "$USER" reports/` afterwards. ZAP writes as its own `zap` user (UID 1000), so `reports/zap/` must be writable by it.
+
+## Manual bumps (not in Dependabot)
+
+Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` and `triage/requirements.txt` (see `.github/dependabot.yml`). It can't see the items below, so check them by hand, e.g. when a Dependabot PR lands. The `<ver>` placeholders in the commands above are not pins: use the values from `security.yml`. To list every image pin: `grep -n '@sha256:' .github/workflows/security.yml`.
+
+| Item | Pinned in | New version | Re-verify digest |
+|---|---|---|---|
+| gitleaks `zricethezav/gitleaks:v8.30.1` | `security.yml`, gitleaks job `docker run` | `gh api repos/gitleaks/gitleaks/releases/latest --jq .tag_name` | `docker buildx imagetools inspect zricethezav/gitleaks:v8.30.1`, compare `Digest:` |
+| trivy `aquasec/trivy:0.75.0` | `security.yml`, env `TRIVY_IMAGE` | `gh api repos/aquasecurity/trivy/releases/latest --jq .tag_name` | same, with `aquasec/trivy:0.75.0` |
+| semgrep `semgrep/semgrep:1.179.0` | `security.yml`, semgrep job `docker run` | `gh api repos/semgrep/semgrep/releases/latest --jq .tag_name` | same, with `semgrep/semgrep:1.179.0` |
+| checkov `bridgecrew/checkov:3.3.22` | `security.yml`, env `CHECKOV_IMAGE` | `gh api repos/bridgecrewio/checkov/releases/latest --jq .tag_name` | same, with `bridgecrew/checkov:3.3.22` |
+| ZAP `ghcr.io/zaproxy/zaproxy:2.17.0` | `security.yml`, env `ZAP_IMAGE`; the ZAP block above (`ZAP=`) | `gh api repos/zaproxy/zaproxy/releases/latest --jq .tag_name` | same, with `ghcr.io/zaproxy/zaproxy:2.17.0` |
+| ZAP add-on `pscanrulesBeta-beta-50.zap` | URL and SHA-256 in `security.yml` (env `ZAP_BETA_URL`, `ZAP_BETA_SHA256`) and in the ZAP block above (`curl` URL, `ZAP_BETA_SHA256`, file name in `ADDON`) | `gh api repos/zaproxy/zap-extensions/releases --jq '.[].tag_name' \| grep pscanrulesBeta \| head`; check the release notes name a supported ZAP version | not a container: download, then `sha256sum` the file and compare with `ZAP_BETA_SHA256` in both places |
+| zizmor `ghcr.io/zizmorcore/zizmor:1.33.1` | `security.yml`, zizmor job | `gh api repos/zizmorcore/zizmor/releases/latest --jq .tag_name` | `docker buildx imagetools inspect ghcr.io/zizmorcore/zizmor:1.33.1`, compare `Digest:`. Confirm the five rule 7 audit idents (`unpinned-uses`, `artipacked`, `template-injection`, `dangerous-triggers`, `excessive-permissions`) still exist in the new version's audit docs. |
+| actionlint `rhysd/actionlint:1.7.12` (local only, D12) | not in CI; run by hand in S0 and S9 | `gh api repos/rhysd/actionlint/releases/latest --jq .tag_name` | `docker buildx imagetools inspect rhysd/actionlint:1.7.12`, compare `Digest:` |
+| KEV feed URL | `triage/enrich.py:20` (not versioned; fetched at run time) | none: check the URL still serves the catalog (`curl -sfI <url>`) | n/a |
+
+After a bump: change the tag and digest in every place the table lists, then run `grep -n '@sha256:' .github/workflows/security.yml` to confirm the old digest is gone, and rerun the scanner locally if the version changed.

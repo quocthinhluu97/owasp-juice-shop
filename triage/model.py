@@ -89,6 +89,13 @@ _CHECKOV: dict[str | None, Severity] = {
     "LOW": "low",
     "INFO": "info",
 }
+# zizmor determinations.severity (D9). "Unknown" is not mapped on purpose: it raises, so a new value is reviewed.
+_ZIZMOR: dict[str | None, Severity] = {
+    "High": "high",
+    "Medium": "medium",
+    "Low": "low",
+    "Informational": "info",
+}
 # ZAP riskcode is a string in the JSON ("0".."3").
 _ZAP: dict[str | None, Severity] = {
     "3": "high",
@@ -103,7 +110,7 @@ def map_severity(tool: str, raw: str | None) -> Severity:
     if tool == "gitleaks":
         # Gitleaks has no severity field. Every secret is high; rule 1 gates it regardless.
         return "high"
-    tables = {"trivy": _TRIVY, "semgrep": _SEMGREP, "checkov": _CHECKOV, "zap": _ZAP}
+    tables = {"trivy": _TRIVY, "semgrep": _SEMGREP, "checkov": _CHECKOV, "zap": _ZAP, "zizmor": _ZIZMOR}
     table = tables.get(tool)
     if table is None:
         raise UnknownSeverityError(f"no severity mapping for tool {tool!r}")

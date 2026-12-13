@@ -8,4 +8,4 @@
 6. **ZAP baseline.** Passive scan against the running container in CI. Output: JSON (`-J`) for triage. The JSON carries no WARN/FAIL level, so triage reads `.zap/rules.tsv` itself and matches on `pluginid` (D6). `rules.tsv` sets each rule to IGNORE/WARN/FAIL, with a reason for each. Runs the Client Spider (`-j`) on a `--internal` Docker network (no internet egress, no published port), with the pscanrulesBeta add-on pinned by hash and `-z "-silent"` (D3, D12). The CI job fails only if the scan didn't really run (coverage check); findings never fail it.
 7. **Triage script** gates the build (see `gating-policy.md` and `triage-script.md`).
 8. **Fix a few findings** (see `fixing-findings.md`).
-9. **Lock down the pipeline** (see `ci-workflows.md`).
+9. **Lock down the pipeline** (see `ci-workflows.md`). zizmor audits the workflows offline in CI (S5, D7/D8); triage gates five of its audits as rule 7 (S6, D10).

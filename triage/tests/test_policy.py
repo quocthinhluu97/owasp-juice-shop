@@ -1,4 +1,4 @@
-"""Gating rules 1-6 (gating-policy.md). Each rule has a blocking case and a non-blocking case."""
+"""Gating rules 1-7 (gating-policy.md). Each rule has a blocking case and a non-blocking case."""
 
 import pytest
 
@@ -34,6 +34,11 @@ def _iac(check, path, line=1):
 def _dast(plugin, location):
     return Finding(tool="zap", rule_id=plugin, category="dast", severity="high", location=location,
                    fingerprint=f"dast:{plugin}:http://juice:3000", tools=["zap"], sources=["zap"])
+
+
+def _zizmor(ident, path=".github/workflows/security.yml", severity="high", line=29):
+    return Finding(tool="zizmor", rule_id=ident, category="iac", severity=severity, location=f"{path}:{line}",
+                   fingerprint=f"iac:zizmor:{ident}:{path}:{line}", tools=["zizmor"], sources=["zizmor"])
 
 
 def _secret(tool="gitleaks", location="app/data/static/users.yml:151", rule="generic-api-key"):
@@ -194,6 +199,42 @@ def test_rule5_infrastructure_dockerfile_never_gates():
 def test_rule5_listed_check_outside_gated_files_is_report_only():
     v = _one(_iac("CKV_DOCKER_3", "/other/Dockerfile", 1))
     assert not v.blocking
+
+
+# rule 7
+
+@pytest.mark.parametrize("ident", ["unpinned-uses", "artipacked", "template-injection", "dangerous-triggers",
+                                   "excessive-permissions"])
+def test_rule7_listed_audit_in_workflows_blocks(ident):
+    v = _one(_zizmor(ident))
+    assert v.blocking and v.rule == "rule 7"
+    assert ident in v.why and "rule 7" in v.why
+
+
+def test_rule7_listed_audit_blocks_at_any_severity():
+    v = _one(_zizmor("artipacked", severity="low"))
+    assert v.blocking and v.rule == "rule 7"
+
+
+def test_rule7_ident_match_is_case_insensitive():
+    v = _one(_zizmor("UNPINNED-USES"))
+    assert v.blocking and v.rule == "rule 7"
+
+
+def test_rule7_unlisted_audit_is_report_only():
+    v = _one(_zizmor("anonymous-definition", severity="info"))
+    assert not v.blocking and v.rule == "rule 7"
+    assert "not on the rule 7 list" in v.why
+
+
+def test_rule7_listed_audit_outside_workflows_is_report_only():
+    v = _one(_zizmor("unpinned-uses", path="app/other.yml"))
+    assert not v.blocking and v.rule == "rule 7"
+    assert "outside .github/workflows" in v.why
+
+
+def test_rule7_no_findings_gates_nothing():
+    assert evaluate([], ZAP_RULES) == []
 
 
 # rule 6
