@@ -110,7 +110,7 @@ Each step is one commit (D1) unless marked otherwise. Verification is in the **C
      - code-reviewer: first review found 4 findings (zizmor ignores bypassing rule 7, which led to D16; case-sensitive ident match; a stale job comment; a docstring); the second review was clean.
      - CI run 49042568133: all jobs passed.
 
-☐ **S7 D13** code scanning (if chosen).
+✅ **S7 D13** code scanning (if chosen).
    - Check: three categories (`semgrep`, `checkov`, `zizmor`) visible in the Security tab; no other job has `security-events`.
    - SARIF sources: Semgrep `reports/semgrep.sarif` (artifact `semgrep-reports`), Checkov `reports/checkov/results_sarif.sarif` (artifact `checkov-reports`), zizmor `reports/zizmor/zizmor.sarif` (artifact `zizmor-report`, second run per the D13 amendment).
    - The Security tab check happens after the job first runs; a fork-PR skip is expected.
@@ -121,6 +121,23 @@ Each step is one commit (D1) unless marked otherwise. Verification is in the **C
      - zizmor URI prefixing and guard in the code-scanning job (D19), and a guard in the code-scanning job that no rewritten Checkov URI still starts with `src/` or `/`;
      - D18 note in the job comment;
      - ✅ user's local SARIF run (2026-12-13): with `-w /repo` and input `.github/workflows/`, zizmor gave the URI `t.yml`, so the D19 rewrite is needed; the same run on the real working tree gave exit 0, 1 run, 0 findings, so no `excessive-permissions` on the new job-level `security-events: write`. If it fires: waiver in `triage/waivers.yaml`, never a zizmor ignore (D16).
+   - Result:
+     - Commit: `763d3fd` (the user's S7 commit, pushed).
+     - CI run: 49051871602, green.
+     - What changed:
+       - a new `code-scanning` job, the only job with `security-events: write`. It skips fork PRs and isn't in triage's `needs`;
+       - zizmor does a second SARIF run, and the coverage check requires one run and greps both logs;
+       - Checkov URIs drop their `src/` prefix (D17) and zizmor URIs get a `.github/workflows/` prefix (D19), each guarded, and an upload is skipped if its guard fails.
+     - Reviews: code-reviewer ran three rounds. First: Checkov `src/` paths, unverified zizmor paths, a single-run check, and D18. Second: the guards didn't block the upload, fixed with step `outcome` conditions. Third: clean.
+     - Security tab (pr:8):
+       - the Tool filter lists Semgrep OSS, checkov and zizmor;
+       - 38 open alerts;
+       - Semgrep alerts link to `app/...` files with line numbers;
+       - Checkov shows 2 alerts, both CKV_DOCKER_2 (HEALTHCHECK), at `app/Dockerfile:1` and `app/infrastructure/Dockerfile:1`, which confirms D17;
+       - zizmor has 0 alerts.
+     - For S8: code scanning shows CKV_DOCKER_2 as "Error" (Checkov's SARIF level), while triage reports it without gating (rule 5). The two severities differ, and the triage gate is the one that counts.
+     - Still open: `main` shows "not scanned yet" until the merge; check its first upload in S9.
+     - Not checked: the zizmor `-w /repo` URI form with a real finding (the D19 guard covers it). The `gh api` code-scanning endpoints return 403 with the user's fine-grained token, so the check was done in the web UI.
 
 ☐ **S8** Write `docs/findings/pipeline-hardening.md` (before and after zizmor, Checkov GHA, actionlint; the `$RUNNER_TEMP` token exposure as the headline finding; D14 and D15 notes) and the final `security.yml` header comment; update `ci-workflows.md` if anything changed.
    - Check: The write-up cites before/after counts from real runs (S0 and S9 files, CI run IDs), names the `$RUNNER_TEMP` token exposure and its fix, and records D14/D15. The `security.yml` header no longer lists items as unhardened.
@@ -128,7 +145,7 @@ Each step is one commit (D1) unless marked otherwise. Verification is in the **C
      - Checkov can silently skip a schema-invalid workflow file: no parsing error, no stderr. Only the phase 5 coverage check (framework present in the JSON) caught it in run #29.
      - Keep `cancel-in-progress` literal (see the D4 amendment).
 ☐ **S9 (you)** After: rerun zizmor (offline and online) and actionlint, and Checkov GHA from the CI run. CI and triage green; `code-reviewer` clean review; commit and PR when the user asks.
-   - Check: Dependabot tab shows the config parsed, 3 ecosystems (moved from S4); zizmor offline: 0 findings from the rule 7 list; zizmor online: no impostor-commit / known-vulnerable-actions findings; actionlint: 0 or each remaining hit explained; Checkov GHA checks still pass; CI triage green; `code-reviewer` clean.
+   - Check: Dependabot tab shows the config parsed, 3 ecosystems (moved from S4); zizmor offline: 0 findings from the rule 7 list; zizmor online: no impostor-commit / known-vulnerable-actions findings; actionlint: 0 or each remaining hit explained; Checkov GHA checks still pass; CI triage green; `code-reviewer` clean; main branch code-scanning upload after merge.
 
 ---
 
