@@ -10,6 +10,7 @@
 #   - scanner images pinned in .github/workflows/security.yml (env TRIVY_IMAGE, CHECKOV_IMAGE,
 #     ZAP_IMAGE, ZIZMOR_IMAGE, and the inline docker run lines for gitleaks and semgrep)
 #   - the ZAP pscanrulesBeta add-on (URL and SHA-256 in security.yml and local-scanning.md)
+#   - the Node major version in app/Dockerfile (D20): both FROM lines move together, by hand
 #   - app/.dependabot/config.yml is upstream's Dependabot v1 file, which GitHub ignores; left untouched
 #
 # npm is not listed on purpose: app/ pins vulnerable versions deliberately (ground-rules.md, D5e).
@@ -30,6 +31,14 @@ updates:
     directory: "/app"
     schedule:
       interval: weekly
+    # Node major is ignored (phase 9 D20). Dependabot bumps the installer FROM node: alone, but the
+    # runtime gcr.io/distroless/nodejsNN-debian13 encodes the major in its image name, so it can't
+    # move with it. A stage mismatch would likely build native add-ons for the wrong Node ABI (PR #10).
+    # Node majors are bumped by hand, both lines together (local-scanning.md, Manual bumps).
+    # Patch, minor and digest bumps still come from Dependabot.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     # app/docker-compose.test.yml (upstream smoke test, never built) pins bkimminich/juice-shop:latest.
     # If Dependabot opens a PR for it, add an ignore entry for bkimminich/juice-shop here (D5b).
 

@@ -16,7 +16,7 @@ Status: ✅ done · ▶ in progress · ☐ not started
 | 6 | ZAP baseline: passive scan of the running app | ✅ |
 | 7 | Triage script: one pass/fail decision | ✅ |
 | 8 | Fix a few findings | ✅ |
-| 9 | Lock down the pipeline | ☐ |
+| 9 | Lock down the pipeline | ✅ |
 
 ---
 
@@ -176,22 +176,26 @@ Candidates (final picks once the phases above have real data):
 
 For each: re-run the scanner and show the finding is gone; triage should report it resolved.
 
-## Phase 9: Lock down the pipeline ☐
-Plan: [phase-9-lockdown.md](phase-9-lockdown.md) — approved 2026-12-12
+## Phase 9: Lock down the pipeline ✅
+Plan: [phase-9-lockdown.md](phase-9-lockdown.md) — approved 2026-12-12; done 2026-12-13 (S10 close-out pending, see below)
 
 Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 
-1. ☐ Pin every action to a 40-character commit SHA with the version in a comment; pin scanner images by digest.
-2. ☐ `.github/dependabot.yml` for the `github-actions` and `docker` ecosystems.
-3. ☐ Per-job least-privilege `permissions`; `security-events: write` only where SARIF is uploaded.
-4. ☐ `persist-credentials: false` on checkout; `timeout-minutes` per job; a `concurrency` group.
-5. ☐ Audit: no `pull_request_target`; no `${{ github.event.* }}` inside `run:` (pass it via `env:` instead).
-6. ☐ Optional: upload a combined SARIF to GitHub code scanning.
-7. ☐ Checkov `github_actions` passes on our workflows; optionally `zizmor` and `actionlint` too.
-8. ☐ Optional deploy with OIDC: **publish the image only** (e.g. to a private registry, assuming a cloud role scoped to this repo and branch). **Never run Juice Shop anywhere reachable from the internet** (`ground-rules.md`).
-9. ☐ Write `docs/findings/pipeline-hardening.md`: before and after Checkov/zizmor results.
+1. ✅ Pin every action to a 40-character commit SHA with the version in a comment (S2, `1118a77`). Scanner images were already pinned by digest.
+2. ✅ `.github/dependabot.yml` for `github-actions`, `docker` and `pip` (S4, `c986c60`; D5, D5c; no npm, D5e). Live on `main`: 3 ecosystems. The docker cooldown didn't apply to at least one image (D5d).
+3. ✅ Least-privilege `permissions`: `permissions: {}` and `contents: read` per job were already in place. `security-events: write` is only on the `code-scanning` job (S7, `763d3fd`).
+4. ✅ `persist-credentials: false` on every checkout (S1, `fbd2a0c`). `timeout-minutes` was already on every job. `concurrency` group (S3, `0b774da`; see the D4 amendment).
+5. ✅ Audit: no `pull_request_target`, and no `${{ }}` inside `run:`, were already true (plan, "Already in place"). zizmor rule 7 (`template-injection`, `dangerous-triggers`, among others) now gates them (`gating-policy.md`, S5 and S6).
+6. ✅ Code scanning: one SARIF per tool, not one combined file (D13). Semgrep, Checkov and zizmor upload from the `code-scanning` job (S7, `763d3fd`).
+7. ✅ Checkov `github_actions` passes on our workflows (324 passed, 0 failed, CI run 49100626080). zizmor job added (S5, `27194ed`); its findings gate through triage rule 7 (S6, `1d77f99`). actionlint run locally with no output (S0, S9).
+8. ✅ Skipped: no OIDC publish step (D14). The reason is in the write-up.
+9. ✅ Write `docs/findings/pipeline-hardening.md` (S8, `0de7c9c`). The post-merge results are added in S10.
 
 Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), ✅ done 2026-12-12 (PR #9)
+
+**Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 closes when that PR's CI is green and PR #10 is closed.
+
+**Open follow-up:** ZAP Client Spider coverage of the 10028 open-redirect link.
 
 ---
 
@@ -203,4 +207,4 @@ Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), 
 | Phase 5 | The exact list of high-impact Checkov check IDs for gating rule 5. — **decided:** see `gating-policy.md` rule 5 |
 | Phase 6 | Which ZAP rules are FAIL. |
 | Phase 8 | Which ~4 findings to fix. — **decided:** see phase-8-fixes.md |
-| Phase 9 | Whether to do the OIDC publish step at all. |
+| Phase 9 | Whether to do the OIDC publish step at all. — **decided:** skipped, see phase-9-lockdown.md D14 |
