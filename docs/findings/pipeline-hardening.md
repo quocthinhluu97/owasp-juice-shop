@@ -38,7 +38,7 @@ the "Trivy DB drift" section of `trivy.md`.
 ## Before and after
 
 "Before" is the S0 baseline (before the first phase 9 commit). "After" is the state at the end of S9 (local reruns on 2026-12-13; CI run IDs are named in each cell).
-Cells marked **TODO (after merge)** can only be checked once the S9 PR is merged to `main`.
+The two rows that need the merge to `main` (code scanning, Dependabot) are filled in from the first runs on `main` (S10).
 
 | Check | Before (S0) | After |
 |---|---|---|
@@ -48,8 +48,8 @@ Cells marked **TODO (after merge)** can only be checked once the S9 PR is merged
 | actionlint 1.7.12 (local only, phase 9 D12) | exit 0, no output | S9: exit 0, no output |
 | Checkov `github_actions` | All checks passing: 108 passed, 0 failed (phase 5 local run, before the Checkov job was in CI); 252 passed, 0 failed (phase 8 F3 local run, 3.3.22) | 324 passed, 0 failed, 0 skipped (CI run **49100626080**, S8 commit `0de7c9c`). `dockerfile` framework in the same run: 308 passed, 2 failed (both CKV_DOCKER_2, report only, rule 5) |
 | Triage rule 7 (zizmor gate) | not present | passing in CI run 49051871602 (end of S7; first passing run (S6): 49042568133) |
-| Code scanning, zizmor category | not present | 0 alerts (S7, PR #8). **TODO (after merge):** first upload on `main` after the merge |
-| Dependabot config | not present | **TODO (after merge):** the Dependabot tab shows the config parsed, with 3 ecosystems |
+| Code scanning, zizmor category | not present | 0 alerts (S7, PR #8). First upload on `main` from merge run **49103338624** (green). `branch:main` shows 38 open alerts, the same as on PR #8. The Tool filter lists Semgrep OSS, checkov and zizmor; zizmor has 0 alerts |
+| Dependabot config | not present | The Dependabot tab shows 3 entries (`.github/workflows/security.yml` github-actions, `app/Dockerfile` docker, `triage/requirements.txt` pip). The docker job's first run opened PR #10, with the warning "Cooldown was not applied: no publication date was available from the registry". See lessons 7 and 8 |
 
 ## What changed
 
@@ -62,7 +62,8 @@ Cells marked **TODO (after merge)** can only be checked once the S9 PR is merged
 | S5 (phase 9 D7) | `27194ed` | zizmor job: digest-pinned image, `--network none`, read-only repo mount, `--offline`, JSON output and a coverage check | Audits the workflows on every run. Findings never fail the job |
 | S6 (phase 9 D9-D11, D16) | `1d77f99` (plan status in `d78b7dc`) | Triage parser for zizmor, rule 7 (five audits, any severity), zizmor run with `--no-config --no-ignores` | Gate starts green and blocks regressions. Exceptions only in `triage/waivers.yaml` |
 | S7 (phase 9 D13, D17-D19) | `763d3fd` | `code-scanning` job uploads the Semgrep, Checkov and zizmor SARIF with repo-relative paths; only job with `security-events: write` | Alerts in the Security tab, with file links. Never gates (phase 9 D18) |
-| S9 (after the phase 9 D8/D12 reruns) | the S9 commit, which closes phase 9 | Inline comments on the code-scanning job's `contents: read` and `security-events: write` lines | Answers the auditor persona's `undocumented-permissions` (Low). No gate change |
+| S9 (after the phase 9 D8/D12 reruns) | `2b94f28` (merged via PR #8) | Inline comments on the code-scanning job's `contents: read` and `security-events: write` lines | Answers the auditor persona's `undocumented-permissions` (Low). No gate change |
+| S10 (phase 9 D20, D5d) | the follow-up PR on `phase-9-followup` | `ignore` for Node semver-major in the docker entry of `dependabot.yml`, with a reason comment; Node majors bumped by hand (a row in the "Manual bumps" table) | Stops PR #10's stage mismatch (installer and runtime on different Node majors). Post-merge results in the two rows above |
 
 Workflow-level `permissions: {}` and `timeout-minutes` on every job were already in place before phase 9
 (see the plan's "Already in place" list).
@@ -113,6 +114,25 @@ Checkov's SARIF level is `error` for every failed check (`checkov.md`: severity 
 account). Code scanning therefore shows the two CKV_DOCKER_2 alerts (no HEALTHCHECK) as errors. Triage
 reports them without gating (rule 5, report-only). The two severities differ, and **triage is the gate**.
 Only `triage` is a required check on `main` (phase 9 D18), so a red `code-scanning` job does not block a merge.
+
+**7. Dependabot treats each `FROM` on its own, so it can split a multi-stage build across Node majors.**
+Dependabot PR **#10** moved the installer stage (`app/Dockerfile:1`) from `node:24.24.0-trixie` to
+`node:26.15.0-trixie`, and left the distroless runtime (`app/Dockerfile:21`) on
+`gcr.io/distroless/nodejs24-debian13`. A Node major change in the runtime is a different image *name*,
+so Dependabot never proposes it. The installer's `npm install` builds or downloads native add-ons (e.g.
+sqlite3) for its own Node ABI, so the 26-built `node_modules` would likely fail to load on Node 24. That
+is the expected failure; PR #10's CI wasn't checked, so it is not observed. The fix (phase 9 D20) is
+`ignore` for `dependency-name: "node"`, `update-types: ["version-update:semver-major"]` in the docker
+entry of `dependabot.yml`. Node majors are bumped by hand, both `FROM` lines together (`local-scanning.md`,
+Manual bumps). Patch, minor and digest bumps for Node 24 still come from Dependabot. PR #10 is closed with
+a pointer to D20.
+
+**8. Dependabot's default cooldown (3 days, D5d) didn't apply to at least one of our Docker images.**
+The docker job's first run warned "Cooldown was not applied: no publication date was available from the
+registry". The job resolves two registries (Docker Hub for `node`, gcr.io for distroless), and which one
+lacked the date wasn't checked, so at least one base image's bumps arrive with no cooldown. `github-actions`
+and `pip` showed no such warning. Don't rely on the cooldown to delay a Docker base-image bump; review
+those PRs by hand.
 
 ## Concurrency behaviour (S3)
 
