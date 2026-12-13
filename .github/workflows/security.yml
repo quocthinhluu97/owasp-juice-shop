@@ -1,16 +1,16 @@
 # Build the Juice Shop image, run the security scanners, then decide pass/fail.
 # Phase 1: build. Phase 2: gitleaks. Phase 3: trivy. Phase 4: semgrep. Phase 5: checkov. Phase 6: zap.
-# Phase 7: triage. Scan jobs never fail on findings: they upload their report as an artifact.
-# The triage job runs after all five scans and reads their artifacts; it is the only job that
-# decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
+# Phase 7: triage. Phase 9: zizmor. Scan jobs never fail on findings: they upload their report as an artifact.
+# The triage job runs after all scan jobs (the five scanners and zizmor) and reads their artifacts;
+# it is the only job that decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
+# The code-scanning job uploads the Semgrep, Checkov and zizmor SARIF to code scanning; it never gates.
 #
-# Phase 9 hardening (.claude/plans/phase-9-lockdown.md), in progress: checkout never persists
-# credentials (S1), every action is pinned to a full commit SHA (S2), and a concurrency group
-# cancels superseded PR runs (S3), a zizmor job audits the workflows (S5), and triage gates five zizmor
-# audits (rule 7, S6), and Semgrep, Checkov and zizmor SARIF goes to code scanning (S7). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
-# SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
-# will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
-# would burn them.
+# Phase 9 hardening (docs/findings/pipeline-hardening.md): checkout never persists credentials, every
+# action is pinned to a full commit SHA and kept current by Dependabot, a concurrency group cancels
+# superseded PR runs, zizmor audits these workflows and triage gates it (rule 7), and SARIF goes to
+# code scanning from one job with security-events: write.
+# Already in place before phase 9: permissions: {} at the workflow level, and timeout-minutes on every
+# job (the default is 360 minutes, and a hung npm install would burn them).
 name: security
 
 on:
