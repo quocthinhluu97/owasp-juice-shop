@@ -9,7 +9,7 @@
   plans/                  persisted plans (roadmap.md: all phases)
 app/                      Juice Shop source (vendored at a pinned tag) + Dockerfile
 .github/workflows/
-  security.yml            build + scan jobs (gitleaks, trivy, semgrep, checkov, zap run in parallel) → triage job (phase 7) decides pass/fail
+  security.yml            build + scan jobs (gitleaks, trivy, semgrep, checkov, zap, zizmor run in parallel) → triage job (phase 7) decides pass/fail; code-scanning job uploads SARIF (phase 9, never gates)
   deploy.yml              (optional) OIDC-authenticated deploy, final phase only
 .github/dependabot.yml    keeps pinned action SHAs and base images up to date
 triage/

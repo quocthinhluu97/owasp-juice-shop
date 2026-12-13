@@ -7,7 +7,7 @@
 # Phase 9 hardening (.claude/plans/phase-9-lockdown.md), in progress: checkout never persists
 # credentials (S1), every action is pinned to a full commit SHA (S2), and a concurrency group
 # cancels superseded PR runs (S3), a zizmor job audits the workflows (S5), and triage gates five zizmor
-# audits (rule 7, S6). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
+# audits (rule 7, S6), and Semgrep, Checkov and zizmor SARIF goes to code scanning (S7). Phase 5 (Checkov) found: all GHA checks pass (no write-all, shell injection, or deprecated commands);
 # SHA-pinning of actions and general job-level permissions are not detectable by Checkov (phase 9
 # will add zizmor). timeout-minutes is set now: the default is 360 minutes, and a hung npm install
 # would burn them.
@@ -623,7 +623,7 @@ jobs:
           retention-days: 7
 
   # Audits the workflow files with zizmor, offline (D7, D8 in .claude/plans/phase-9-lockdown.md).
-  # triage reads zizmor.json and gates on rule 7 (gating-policy.md).
+  # triage reads zizmor.json and gates on rule 7 (gating-policy.md). zizmor.sarif goes to code scanning.
   zizmor:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -661,6 +661,24 @@ jobs:
           cat reports/zizmor/zizmor-stderr.log >&2
           exit "$rc"
 
+      # Second run, for code scanning (D13). zizmor 1.33.1 takes one --format per run, so the SARIF
+      # comes from the same audit flags with --format sarif. The JSON above is still what triage reads.
+      # -w /repo and the relative input are kept, but they don't make the URIs repo-relative: zizmor
+      #   writes them relative to the input dir (security.yml). The code-scanning job prefixes
+      #   .github/workflows/ before upload (D19). The JSON run's /repo/ prefix is the one triage strips.
+      # Exit handling is the same as the JSON run: findings exit 0, so only a real error fails this step.
+      - name: Audit workflows (SARIF)
+        run: |
+          set -euo pipefail
+          rc=0
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$PWD:/repo:ro" -w /repo \
+            "$ZIZMOR_IMAGE" \
+            --offline --persona regular --no-config --no-ignores --format sarif --no-exit-codes .github/workflows/ \
+            >reports/zizmor/zizmor.sarif 2>reports/zizmor/zizmor-sarif-stderr.log || rc=$?
+          cat reports/zizmor/zizmor-sarif-stderr.log >&2
+          exit "$rc"
+
       # The report must be a JSON array (findings or none), and zizmor's log must name every workflow
       # file in .github/workflows/. A file zizmor skipped would leave no error, only a missing name.
       - name: Check scan coverage
@@ -671,11 +689,17 @@ jobs:
           if ! jq -e 'type == "array"' reports/zizmor/zizmor.json >/dev/null 2>&1; then
             echo "::error::zizmor.json is not a JSON array"; fail=1
           fi
+          # The SARIF for code scanning (D13) must exist and parse as SARIF with exactly one run.
+          if [ ! -f reports/zizmor/zizmor.sarif ] || ! jq -e '.runs | type == "array" and length == 1' reports/zizmor/zizmor.sarif >/dev/null 2>&1; then
+            echo "::error::zizmor.sarif is missing or does not have exactly one run"; fail=1
+          fi
           workflows=(.github/workflows/*.yml)
           [ "${#workflows[@]}" -gt 0 ] || { echo "::error::no workflow files found"; fail=1; }
           for f in "${workflows[@]}"; do
             grep -qF "$(basename "$f")" reports/zizmor/zizmor-stderr.log \
               || { echo "::error::zizmor did not audit $f"; fail=1; }
+            grep -qF "$(basename "$f")" reports/zizmor/zizmor-sarif-stderr.log \
+              || { echo "::error::zizmor SARIF run did not audit $f"; fail=1; }
           done
           [ "$fail" -eq 0 ] && echo "zizmor: $(jq 'length' reports/zizmor/zizmor.json) findings, ${#workflows[@]} workflow file(s) audited"
           exit "$fail"
@@ -686,6 +710,8 @@ jobs:
           path: |
             reports/zizmor/zizmor.json
             reports/zizmor/zizmor-stderr.log
+            reports/zizmor/zizmor.sarif
+            reports/zizmor/zizmor-sarif-stderr.log
           if-no-files-found: error
           retention-days: 7
 
@@ -696,6 +722,92 @@ jobs:
           path: reports/zizmor/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Uploads the Semgrep, Checkov and zizmor SARIF to code scanning (D13). The only job with
+  # security-events: write, because only it uploads. Fork PRs are skipped: their tokens are read-only,
+  # so the upload would fail. It never gates: it isn't in triage's needs, and triage is the only gate.
+  # Branch protection on main requires only the triage check (D18), so a red job here (an upload API
+  # error, or a failed scan leaving no SARIF) never blocks a merge.
+  code-scanning:
+    needs: [semgrep, checkov, zizmor]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same paths as the triage job (its download steps). continue-on-error: a scan job that failed
+      # uploads no artifact. That download fails here. For Checkov and zizmor the rewrite step then
+      # fails, and a failed rewrite skips its upload. Semgrep has no rewrite, so its upload fails on
+      # the missing file. The other tools' uploads still run.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: semgrep-reports
+          path: reports
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: checkov-reports
+          path: reports/checkov
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: zizmor-report
+          path: reports/zizmor
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() }}
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: semgrep
+
+      # Checkov runs with the repo at /src, so its SARIF URIs are src/app/Dockerfile. Strip the prefix
+      # so alerts attach to repo files (D17). Only the upload reads the rewritten copy. The guard
+      # fails the step if any URI still starts with src/ or /.
+      - name: Make Checkov SARIF repo-relative
+        id: checkov-sarif
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          jq '(.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri) |= sub("^/?src/"; "")' \
+            reports/checkov/results_sarif.sarif > reports/checkov/results_sarif.repo.sarif
+          bad=$(jq '[.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri | select(type == "string" and test("^(src/|/)"))] | length' \
+            reports/checkov/results_sarif.repo.sarif)
+          [ "$bad" -eq 0 ] || { echo "::error::$bad Checkov SARIF URI(s) still start with src/ or /"; exit 1; }
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() && steps.checkov-sarif.outcome == 'success' }}
+        with:
+          sarif_file: reports/checkov/results_sarif.repo.sarif
+          category: checkov
+
+      # zizmor's SARIF URIs are relative to the input dir (security.yml), so this prefixes
+      # .github/workflows/ (D19). Anything already under that prefix is left alone. The guard fails
+      # the step unless every URI is a workflow file directly under .github/workflows/.
+      - name: Make zizmor SARIF repo-relative
+        id: zizmor-sarif
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          jq '(.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri) |= (if startswith(".github/workflows/") then . else ".github/workflows/" + . end)' \
+            reports/zizmor/zizmor.sarif > reports/zizmor/zizmor.repo.sarif
+          bad=$(jq '[.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri | select(type != "string" or (test("^\\.github/workflows/[^/]+\\.ya?ml$") | not))] | length' \
+            reports/zizmor/zizmor.repo.sarif)
+          [ "$bad" -eq 0 ] || { echo "::error::$bad zizmor SARIF URI(s) are not .github/workflows/<file>.yml"; exit 1; }
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: ${{ !cancelled() && steps.zizmor-sarif.outcome == 'success' }}
+        with:
+          sarif_file: reports/zizmor/zizmor.repo.sarif
+          category: zizmor
 
   # The only job that decides pass/fail (gating-policy.md). It runs after every scan job, and
   # `!cancelled()` rather than `always()`: a needed job that failed would otherwise skip this one,
