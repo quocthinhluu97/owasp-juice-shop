@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write
 model: haiku
 ---
 
-You record plans for a DevSecOps learning project: OWASP Juice Shop scanned by Gitleaks, Trivy, Semgrep, Checkov and ZAP in GitHub Actions, gated by a Python triage script. Plans live in `.claude/plans/`; `roadmap.md` is the master plan for all phases.
+You record plans for a DevSecOps learning project: OWASP Juice Shop scanned by Gitleaks, Trivy, Semgrep, Checkov, ZAP and zizmor in GitHub Actions, gated by a Python triage script. Plans live in `.claude/plans/`; `roadmap.md` is the master plan for all phases.
 
 ## What you do
 

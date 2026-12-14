@@ -156,13 +156,13 @@ Goal: one Python script decides pass or fail, using `gating-policy.md` and `tria
 9. ✅ Gating rules 1–6 in `policy.py`, each tested with a passing and a failing case. Each blocking finding names its rule number.
 10. ✅ Output: stdout summary plus `$GITHUB_STEP_SUMMARY`; `reports/triage.json`. Exit code 0 pass / 1 gate failed / 2 script error; never 0 on a parse error.
 11. ✅ CI job `triage`: `needs:` every scan job, downloads their artifacts, the only job that can fail the build.
-12. ✅ `code-reviewer` reviews; PR; merge. (review clean 2026-10-18; merge pending)
+12. ✅ `code-reviewer` reviews; PR; merge. (review clean 2026-10-18; merged as PR #6, `1b7040a`)
 13. ➜ Make `triage` a required status check on `main` in GitHub branch protection **(you)**. → moved to phase 8
 
 **Expected:** the build goes red on the first run. That's the point. Read why, then go to phase 8 or add waivers with real reasons.
 
 ## Phase 8: Fix a few findings ✅
-Plan: [phase-8-fixes.md](phase-8-fixes.md) — approved 2026-10-24; done 2026-10-24 (CI green; merge pending)
+Plan: [phase-8-fixes.md](phase-8-fixes.md) — approved 2026-10-24; done 2026-10-24 (CI green; merged as PR #7, `711cf1c`)
 
 Goal: about 4 fixes that each teach something different. Each gets its own commit, a note in `docs/findings/` (finding, why it mattered, fix, proof the scanner no longer reports it), and an entry under "Local changes" in `app/VENDORED.md`.
 
@@ -196,6 +196,14 @@ Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), 
 **Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 is done: CI run 49105142082 success, PR #10 closed.
 
 **Open follow-up:** ZAP Client Spider coverage of the 10028 open-redirect link.
+
+---
+
+## After phase 9
+
+Plan: [retrospective-readme.md](retrospective-readme.md) — approved 2026-12-13; branch `retrospective`
+
+Goal: a root `README.md` that works as a project retrospective and the public landing page. It is written for future me: candid, lesson-focused, and every fact traceable to a file or to git. Includes R6 stale-text fixes to this roadmap and the agent descriptions.
 
 ---
 

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 model: haiku
 ---
 
-You implement changes for a DevSecOps learning project: OWASP Juice Shop scanned by Gitleaks, Trivy, Semgrep, Checkov and ZAP in GitHub Actions, gated by a Python triage script. The rules in `.claude/rules/` are binding; read the ones that apply to the files you touch (e.g. `triage-script.md` for `triage/**`, `ci-workflows.md` for `.github/**`) before editing.
+You implement changes for a DevSecOps learning project: OWASP Juice Shop scanned by Gitleaks, Trivy, Semgrep, Checkov, ZAP and zizmor in GitHub Actions, gated by a Python triage script. The rules in `.claude/rules/` are binding; read the ones that apply to the files you touch (e.g. `triage-script.md` for `triage/**`, `ci-workflows.md` for `.github/**`) before editing.
 
 ## How you work
 

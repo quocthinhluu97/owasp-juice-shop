@@ -1,6 +1,6 @@
 # Phase 7: Triage script (plan)
 
-Status: **Approved: 2026-10-18** (decisions D4, D7, D9, D12 answered 2026-10-18) · Amendments D19, D20 decided by user 2026-10-18 · Branch: `phase-7-triage` · Pipeline: `.claude/rules/feature-pipeline.md` · CI verified 2026-10-18; ready to merge
+Status: **Approved: 2026-10-18** (decisions D4, D7, D9, D12 answered 2026-10-18) · Amendments D19, D20 decided by user 2026-10-18 · Branch: `phase-7-triage` · Pipeline: `.claude/rules/feature-pipeline.md` · CI verified 2026-10-18; merged as PR #6, `1b7040a`
 
 ## Context
 
