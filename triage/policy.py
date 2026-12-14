@@ -57,7 +57,7 @@ GATING_SEVERITIES: frozenset[str] = frozenset({"critical", "high"})
 @dataclass(frozen=True)
 class Verdict:
     blocking: bool
-    rule: str | None  # "rule 1" .. "rule 6", or None when no gating rule is about this finding
+    rule: str | None  # "rule 1" .. "rule 7", or None when no gating rule is about this finding
     why: str  # one sentence: why it blocks, or the written reason it does not
     next_step: str  # what the developer does next
 

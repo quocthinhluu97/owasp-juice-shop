@@ -1,6 +1,6 @@
 # Phase 8: Fix a few findings
 
-Status: **Approved: 2026-10-24** · Branch: `phase-8-fixes` (from `main` after the phase 7 PR is merged) · Pipeline: `.claude/rules/feature-pipeline.md` · Done 2026-10-24 (CI green; merge pending)
+Status: **Approved: 2026-10-24** · Branch: `phase-8-fixes` (from `main` after the phase 7 PR is merged) · Pipeline: `.claude/rules/feature-pipeline.md` · Done 2026-10-24 (CI green; merged as PR #7, `711cf1c`)
 
 ## Context
 
@@ -61,7 +61,7 @@ Out of scope, noted by review (phase 9 candidates): the installer's `npm install
 7. ✅ Push; CI triage should **pass** (exit 0) or show only what's explained in the docs. Record the run id and the before/after blocking count in this plan.
    - Result: local triage on the newest local report per scanner: Gate PASSED, 0 blocking (8 → 0). First PR run (40068138288) red: 1 blocking, zod 4.4.3 CVE-2023-54404 in the frontend lockfile via @angular/forms (F2c had fixed only the root lockfile; the local "pass" had reused an fs scan from an older DB). Fixed in F2d a894857: scoped npm override `"@angular/forms": { "zod": "^4.6.6" }` (in-range update impossible: @angular/cli pins zod exactly). Next PR run (triage generated 2026-10-24T07:50Z): **Gate PASSED, exit 0, 0 blocking** (8 → 0 since phase 7), 67 waived, 0 expired, 0 warnings; KEV catalog 2026.10.23. F2d reviewed: clean.
 8. ✅ `code-reviewer` on the final state; fixes via `implementer`; re-review until clean. PR, merge **(you)**. D14 per decision.
-   - Result: round 1 found no code defects, 5 doc findings and follow-ups; fixed in c63cc7d. Round 2 clean after two wording nits (fixed in the same commit). Merge pending (user). F2d (a894857) reviewed separately: clean.
+   - Result: round 1 found no code defects, 5 doc findings and follow-ups; fixed in c63cc7d. Round 2 clean after two wording nits (fixed in the same commit). Merged as PR #7 (`711cf1c`, step 8b). F2d (a894857) reviewed separately: clean.
 8b. ✅ **(you)** 2026-10-24: PR #7 merged (711cf1c); fork-PR workflows require approval for external contributors; repo made public; ruleset on `main` requires the `triage` status check (branches up to date), blocks direct and force pushes. Note: the close-out commit (20d9dd4) missed the merge and was carried to the phase 9 branch.
 9. Roadmap: phase 8 ✅; update `layout.md` if anything new was added.
 
