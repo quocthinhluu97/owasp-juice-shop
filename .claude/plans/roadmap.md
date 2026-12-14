@@ -201,7 +201,7 @@ Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), 
 
 ## After phase 9
 
-Plan: [retrospective-readme.md](retrospective-readme.md) — approved 2026-12-13; branch `retrospective`
+Plan: [retrospective-readme.md](retrospective-readme.md) — approved 2026-12-13; branch `retrospective` · ✅ merged as PR #15 (`e5550b6`)
 
 Goal: a root `README.md` that works as a project retrospective and the public landing page. It is written for future me: candid, lesson-focused, and every fact traceable to a file or to git. Includes R6 stale-text fixes to this roadmap and the agent descriptions.
 
