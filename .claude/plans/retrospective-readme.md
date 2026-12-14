@@ -1,6 +1,6 @@
 # Retrospective README (after phase 9)
 
-Status: **Approved: 2026-12-13** · Branch: `retrospective` (from `main`) · Plan written 2026-12-13 · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: **Approved: 2026-12-13** · Branch: `retrospective` (from `main`) · Plan written 2026-12-13 · Pipeline: `.claude/rules/feature-pipeline.md` · Done 2026-12-14 (PR #15, `e5550b6`)
 
 ## Context
 
@@ -62,8 +62,9 @@ R1 to R4, R6 and R7 were decided by the user on 2026-12-13. R5 was decided on 20
    - Check: the reviewer reports no inaccurate numbers, no broken links, no secrets, no `reports/` content.
    - Result: done. The review found 10 findings (4 wrong facts: the ZAP 10028 cause, the token readable by 2 containers not all, Trivy groups 4 fixed / 3 waived, the codefix catch in phase 4). All were fixed. The re-review was clean on the README and R6 text; only this plan bookkeeping remained.
 
-6. ☐ **(you)** Commit (README, then the stale-text fixes), push, open a PR, wait for CI green, merge. `plan-writer` then marks the plan ✅ and the "After phase 9" section in `roadmap.md` ✅.
+6. ✅ **(you)** Commit (README, then the stale-text fixes), push, open a PR, wait for CI green, merge. `plan-writer` then marks the plan ✅ and the "After phase 9" section in `roadmap.md` ✅.
    - Check: CI green on the PR; `main` contains `README.md`; the plan status reads ✅.
+   - Result: Merged 2026-12-14 as PR #15 (`e5550b6`). Branch commits: `cd97fb3` (README + plan), then the stale-text fixes commit.
 
 ## Out of scope
 
