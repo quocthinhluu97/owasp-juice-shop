@@ -763,7 +763,7 @@ jobs:
           name: zizmor-report
           path: reports/zizmor
 
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: ${{ !cancelled() }}
         with:
           sarif_file: reports/semgrep.sarif
@@ -783,7 +783,7 @@ jobs:
             reports/checkov/results_sarif.repo.sarif)
           [ "$bad" -eq 0 ] || { echo "::error::$bad Checkov SARIF URI(s) still start with src/ or /"; exit 1; }
 
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: ${{ !cancelled() && steps.checkov-sarif.outcome == 'success' }}
         with:
           sarif_file: reports/checkov/results_sarif.repo.sarif
@@ -803,7 +803,7 @@ jobs:
             reports/zizmor/zizmor.repo.sarif)
           [ "$bad" -eq 0 ] || { echo "::error::$bad zizmor SARIF URI(s) are not .github/workflows/<file>.yml"; exit 1; }
 
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: ${{ !cancelled() && steps.zizmor-sarif.outcome == 'success' }}
         with:
           sarif_file: reports/zizmor/zizmor.repo.sarif
