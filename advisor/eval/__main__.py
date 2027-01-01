@@ -42,12 +42,21 @@ def main(argv: list[str] | None = None) -> int:
         print(missed, end="")
     if args.details:
         print(render_details(result, where), end="")
+    status = 0
+    for fp, said, now, label in result.stale:
+        # D29f: a ruling made against an older advisor answer must not silently apply to the new one.
+        if now == label:
+            # Re-adjudicating can't fix this: advisor_label must differ from label, and the advisor now agrees with label.
+            print(f"advisor.eval: stale adjudication {clean(fp)}: advisor_label {clean(said)}, advisor now says {clean(now)}; labels now agree: remove adjudication and advisor_label", file=sys.stderr)
+        else:
+            print(f"advisor.eval: stale adjudication {clean(fp)}: advisor_label {clean(said)}, advisor now says {clean(now)}; re-adjudicate it in labels.yaml", file=sys.stderr)
+        status = 2
     if result.actionable_unpredicted:
         # A failed or skipped unit is not a verdict. Scoring it as nothing would hide a gold actionable finding.
         print("you said actionable, advisor unanswered (failed or not attempted):", *(clean(fp) for fp in result.actionable_unpredicted), sep="\n  ")
         print("the go/no-go bar can't be judged while findings you labelled actionable have no advisor answer", file=sys.stderr)
-        return 2
-    return 0
+        status = 2
+    return status
 
 
 if __name__ == "__main__":

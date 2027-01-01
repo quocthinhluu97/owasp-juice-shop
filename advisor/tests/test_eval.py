@@ -326,27 +326,28 @@ def test_adjudication_values_load(tmp_path):
     path = tmp_path / "labels.yaml"
     path.write_text(
         'labels:\n'
-        '  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    adjudication: you\n'
-        '  - fingerprint: "fp:b"\n    label: actionable\n    source: "x"\n    adjudication: advisor\n'
-        '  - fingerprint: "fp:c"\n    label: actionable\n    source: "x"\n    adjudication: neither\n    final: unsure\n    note: "both wrong"\n',
+        '  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: you\n'
+        '  - fingerprint: "fp:b"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n'
+        '  - fingerprint: "fp:c"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: neither\n    final: false-positive\n    note: "both wrong"\n',
         encoding="utf-8",
     )
     assert load_labels(path) == [
-        Gold("fp:a", "actionable", "x", "you"),
-        Gold("fp:b", "actionable", "x", "advisor"),
-        Gold("fp:c", "actionable", "x", "neither", "unsure"),
+        Gold("fp:a", "actionable", "x", "you", advisor_label="unsure"),
+        Gold("fp:b", "actionable", "x", "advisor", advisor_label="unsure"),
+        Gold("fp:c", "actionable", "x", "neither", "false-positive", advisor_label="unsure"),
     ]
 
 
 @pytest.mark.parametrize(
     "extra",
     [
-        '    adjudication: bogus\n',  # not a known value
-        '    adjudication: 5\n',
-        '    adjudication: neither\n',  # neither needs a final
-        '    adjudication: neither\n    final: bogus\n',  # final must be in LABELS
-        '    adjudication: neither\n    final: actionable\n',  # final must differ from the label
-        '    adjudication: advisor\n    final: unsure\n',  # final is forbidden unless neither
+        '    adjudication: bogus\n    advisor_label: unsure\n',  # not a known value
+        '    adjudication: 5\n    advisor_label: unsure\n',
+        '    adjudication: neither\n    advisor_label: unsure\n',  # neither needs a final
+        '    adjudication: neither\n    final: bogus\n    advisor_label: unsure\n',  # final must be in LABELS
+        '    adjudication: neither\n    final: actionable\n    advisor_label: unsure\n',  # final must differ from the label
+        '    adjudication: neither\n    final: unsure\n    advisor_label: unsure\n',  # D29g: final must differ from advisor_label (use advisor)
+        '    adjudication: advisor\n    final: unsure\n    advisor_label: unsure\n',  # final is forbidden unless neither
         '    final: unsure\n',  # final without an adjudication
     ],
 )
@@ -357,39 +358,113 @@ def test_bad_adjudication_is_an_error(tmp_path, extra):
         load_labels(path)
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '    adjudication: advisor\n',  # D29f: an adjudication needs advisor_label
+        '    adjudication: you\n',
+        '    adjudication: neither\n    final: unsure\n',
+        '    advisor_label: unsure\n',  # advisor_label without an adjudication
+        '    adjudication: advisor\n    advisor_label: actionable\n',  # advisor_label equal to label
+        '    adjudication: you\n    advisor_label: bogus\n',  # advisor_label not in LABELS
+        '    adjudication: you\n    advisor_label: 5\n',
+    ],
+)
+def test_advisor_label_rules_are_errors(tmp_path, extra):
+    path = tmp_path / "labels.yaml"
+    path.write_text('labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n' + extra, encoding="utf-8")
+    with pytest.raises(LabelError):
+        load_labels(path)
+
+
 def test_adjudication_counts_and_final_agreement():
     gold = [
-        Gold("fp:1", "actionable", "t", "you"),  # you were right: final actionable
-        Gold("fp:2", "not-reachable", "t", "advisor"),  # advisor was right: final = advisor's label
-        Gold("fp:3", "unsure", "t", "neither", "false-positive"),  # neither: final false-positive
+        Gold("fp:1", "actionable", "t", "you", advisor_label="not-reachable"),  # you were right: final actionable
+        Gold("fp:2", "not-reachable", "t", "advisor", advisor_label="actionable"),  # advisor was right: final = advisor_label
+        Gold("fp:3", "unsure", "t", "neither", "actionable", advisor_label="false-positive"),  # neither: final actionable (differs from both)
         Gold("fp:4", "actionable", "t"),  # not yet adjudicated: final = yours
-        Gold("fp:5", "unsure", "t", "advisor"),  # labels agree: ignored, listed
     ]
-    predicted = {"fp:1": "not-reachable", "fp:2": "actionable", "fp:3": "false-positive", "fp:4": "unsure", "fp:5": "unsure"}
+    predicted = {"fp:1": "not-reachable", "fp:2": "actionable", "fp:3": "false-positive", "fp:4": "unsure"}
     result = score(gold, predicted)
-    assert result.disagreements == 4 and result.adjudicated == 3
+    assert result.disagreements == 4 and result.adjudicated == 3 and result.stale == []
     assert (result.you_right, result.advisor_right, result.neither) == (1, 1, 1)
-    assert result.adjudication_ignored == [("fp:5", "labels agree")]
-    # final labels: fp:1 actionable (vs not-reachable: no), fp:2 actionable (vs actionable: yes), fp:3 false-positive (vs false-positive: yes),
-    # fp:4 actionable (vs unsure: no), fp:5 unsure (vs unsure: yes)
-    assert result.final_agreed == 3
-    # final kappa on (final, advisor): final actionable 3, false-positive 1, unsure 1; advisor not-reachable 1, actionable 1, false-positive 1, unsure 2.
-    # n=5, agreed=3, chance S = 3*1 (actionable) + 1*1 (false-positive) + 1*2 (unsure) = 6
-    # kappa = (n*A - S) / (n*n - S) = (15 - 6) / (25 - 6) = 9 / 19
-    assert result.final_kappa == pytest.approx(9 / 19)
+    assert result.adjudication_ignored == []
+    # final labels: fp:1 actionable (vs not-reachable: no), fp:2 actionable (vs actionable: yes), fp:3 actionable (vs false-positive: no),
+    # fp:4 actionable (vs unsure: no)
+    assert result.final_agreed == 1
+    # final kappa on (final, advisor): final actionable 4; advisor not-reachable 1, actionable 1, false-positive 1, unsure 1.
+    # n=4, agreed=1, chance S = 4*1 (actionable) = 4
+    # kappa = (n*A - S) / (n*n - S) = (4 - 4) / (16 - 4) = 0 / 12 = 0
+    assert result.final_kappa == pytest.approx(0)
     text = render(result)
     assert "disagreements: 4  adjudicated: 3  not yet: 1" in text
     assert "you were right: 1  advisor was right: 1  neither: 1" in text
-    assert "agreement with the final labels: 3 / 5 = 0.60  kappa: 0.47  (partial: 1 not adjudicated)" in text
-    assert "adjudication ignored: labels agree:\n  fp:5" in text
+    assert "agreement with the final labels: 1 / 4 = 0.25  kappa: 0.00  (partial: 1 not adjudicated)" in text
 
 
 def test_adjudication_on_an_unanswered_finding_is_listed_as_ignored():
-    gold = [Gold("fp:a", "actionable", "t", "advisor")]
+    gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure")]
     result = score(gold, {})
     assert result.unpredicted == ["fp:a"] and result.adjudicated == 0
     assert result.adjudication_ignored == [("fp:a", "no advisor answer")]
     assert "adjudication ignored: no advisor answer:\n  fp:a" in render(result)
+
+
+def test_adjudication_is_stale_when_the_advisor_answer_changed():
+    # D29f: an adjudication on an agreeing label is stale too: the advisor's answer no longer matches advisor_label.
+    gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure"), Gold("fp:b", "unsure", "t", "you", advisor_label="actionable")]
+    result = score(gold, {"fp:a": "actionable", "fp:b": "unsure"})
+    assert result.stale == [("fp:a", "unsure", "actionable", "actionable"), ("fp:b", "actionable", "unsure", "unsure")]
+    assert result.adjudication_ignored == []
+    # D29g: the new answer equals label, so the labels agree: no disagreement, nothing adjudicated, nothing "not yet".
+    assert result.disagreements == 0 and result.adjudicated == 0
+    assert (result.you_right, result.advisor_right, result.neither) == (0, 0, 0)
+
+
+def test_stale_adjudication_with_a_third_label_is_not_counted():
+    # D29g: the advisor now says not-reachable, not the advisor_label it ruled on (unsure). The ruling doesn't count: it's a
+    # disagreement not yet adjudicated, its final label is yours (actionable), and stdout says so.
+    gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure")]
+    result = score(gold, {"fp:a": "not-reachable"})
+    assert result.stale == [("fp:a", "unsure", "not-reachable", "actionable")]
+    assert result.disagreements == 1 and result.adjudicated == 0
+    assert (result.you_right, result.advisor_right, result.neither) == (0, 0, 0)
+    assert result.rows[0].final == "actionable"
+    text = render(result)
+    assert "disagreements: 1  adjudicated: 0  not yet: 1" in text
+    # final pair (actionable, not-reachable): A=0, chance S=1*0=0, kappa = (1*0 - 0) / (1 - 0) = 0
+    assert "agreement with the final labels: 0 / 1 = 0.00  kappa: 0.00  (partial: 1 not adjudicated)" in text
+    assert "stale adjudications (not counted): 1" in text
+
+
+def test_cli_stale_third_label_prints_the_stale_line_and_exits_2(tmp_path, capsys):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "not-reachable"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text('labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n', encoding="utf-8")
+    assert eval_main([str(reports), "--labels", str(labels)]) == 2
+    captured = capsys.readouterr()
+    assert "stale adjudications (not counted): 1" in captured.out and "adjudicated: 0  not yet: 1" in captured.out
+    assert "stale adjudication fp:a: advisor_label unsure, advisor now says not-reachable" in captured.err
+    assert "re-adjudicate" in captured.err and "labels now agree" not in captured.err
+
+
+def test_cli_stale_adjudication_whose_answer_now_agrees_says_remove_it(tmp_path, capsys):
+    # D29g: the advisor now says actionable, which is the label. Re-adjudicating is impossible (advisor_label == label), so the message says to remove the ruling.
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "actionable"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text('labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n', encoding="utf-8")
+    assert eval_main([str(reports), "--labels", str(labels)]) == 2
+    captured = capsys.readouterr()
+    assert "not yet: 0" in captured.out and "stale adjudications (not counted): 1" in captured.out
+    assert "partial" not in captured.out
+    assert "stale adjudication fp:a: advisor_label unsure, advisor now says actionable; labels now agree: remove adjudication and advisor_label" in captured.err
+    assert "re-adjudicate" not in captured.err
 
 
 def test_join_error_prints_label_fingerprints_cleaned(tmp_path, capsys):
@@ -406,7 +481,7 @@ def test_join_error_prints_label_fingerprints_cleaned(tmp_path, capsys):
 
 
 def test_fully_adjudicated_has_no_partial_marker():
-    gold = [Gold("fp:1", "actionable", "t", "you")]
+    gold = [Gold("fp:1", "actionable", "t", "you", advisor_label="unsure")]
     text = render(score(gold, {"fp:1": "unsure"}))
     assert "disagreements: 1  adjudicated: 1  not yet: 0" in text and "partial" not in text
 
@@ -414,27 +489,44 @@ def test_fully_adjudicated_has_no_partial_marker():
 def test_cli_adjudication_exit_codes_and_ignored_listing(tmp_path, capsys):
     reports = tmp_path / "reports"
     reports.mkdir()
-    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}, {"fingerprint": "fp:b"}], "waived": []}), encoding="utf-8")
-    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "unsure"}, "fp:b": {"label": "unsure"}}}), encoding="utf-8")
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}, {"fingerprint": "fp:c"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "unsure"}}}), encoding="utf-8")
     labels = tmp_path / "labels.yaml"
     labels.write_text(
-        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    adjudication: advisor\n'
-        '  - fingerprint: "fp:b"\n    label: unsure\n    source: "y"\n    adjudication: you\n',
+        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n'
+        '  - fingerprint: "fp:c"\n    label: unsure\n    source: "y"\n    advisor_label: actionable\n    adjudication: you\n',
         encoding="utf-8",
     )
     assert eval_main([str(reports), "--labels", str(labels)]) == 0
     out = capsys.readouterr().out
     assert "disagreements: 1  adjudicated: 1  not yet: 0" in out and "advisor was right: 1" in out
-    assert "adjudication ignored: labels agree:\n  fp:b" in out
+    assert "adjudication ignored: no advisor answer:\n  fp:c" in out
     assert "partial" not in out
 
     labels.write_text(
         'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n'
-        '  - fingerprint: "fp:b"\n    label: unsure\n    source: "y"\n    adjudication: neither\n',
+        '  - fingerprint: "fp:c"\n    label: unsure\n    source: "y"\n    adjudication: neither\n',
         encoding="utf-8",
     )
     assert eval_main([str(reports), "--labels", str(labels)]) == 2  # neither without final: LabelError, exit 2
     assert "advisor.eval:" in capsys.readouterr().err
+
+
+def test_cli_stale_adjudication_exits_2_naming_both_labels(tmp_path, capsys):
+    # D29f: the advisor now says actionable for fp:a, which the ruling never saw (it ruled unsure). Exit 2 names it.
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:\x1b[2Jone"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:\x1b[2Jone": {"label": "actionable"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text(
+        'labels:\n  - fingerprint: "fp:\\x1b[2Jone"\n    label: not-reachable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n',
+        encoding="utf-8",
+    )
+    assert eval_main([str(reports), "--labels", str(labels)]) == 2
+    err = capsys.readouterr().err
+    assert "stale adjudication fp:one: advisor_label unsure, advisor now says actionable; re-adjudicate" in err
+    assert "\x1b" not in err
 
 
 def test_old_reference_adjudication_is_rejected_by_the_cli(tmp_path, capsys):

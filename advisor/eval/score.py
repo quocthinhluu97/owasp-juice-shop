@@ -45,6 +45,7 @@ class Gold:
     source: str
     adjudication: str | None = None  # D29d: you | advisor | neither
     final: str | None = None  # D29d: required when adjudication is neither
+    advisor_label: str | None = None  # D29f: the advisor's label at the time of the ruling; required with adjudication
 
 
 @dataclass(frozen=True)
@@ -84,11 +85,12 @@ class Result:
     final_agreed: int = 0
     final_kappa: float | None = None
     adjudication_ignored: list[tuple[str, str]] = field(default_factory=list)  # (fingerprint, reason)
+    stale: list[tuple[str, str, str, str]] = field(default_factory=list)  # (fingerprint, advisor_label, advisor's current label, label), D29f
 
 
 def _check_label(path: Path, i: int, value: object, name: str) -> None:
     if value not in LABELS:
-        raise LabelError(f"{path}: entry {i} has {name} {value!r}, not one of {LABELS}")
+        raise LabelError(f"{path}: entry {i} has {name} {clean(repr(value))}, not one of {LABELS}")
 
 
 def load_labels(path: Path) -> list[Gold]:
@@ -105,20 +107,32 @@ def load_labels(path: Path) -> list[Gold]:
             raise LabelError(f"{path}: entry {i} needs string fields fingerprint, label, source")
         _check_label(path, i, entry["label"], "label")
         if entry["fingerprint"] in seen:
-            raise LabelError(f"{path}: entry {i} repeats fingerprint {entry['fingerprint']}")
+            raise LabelError(f"{path}: entry {i} repeats fingerprint {clean(entry['fingerprint'])}")
         seen.add(entry["fingerprint"])
-        adjudication, final = entry.get("adjudication"), entry.get("final")
+        adjudication, final, advisor_label = entry.get("adjudication"), entry.get("final"), entry.get("advisor_label")
         if adjudication is not None and adjudication not in ADJUDICATIONS:
-            raise LabelError(f"{path}: entry {i} has adjudication {adjudication!r}, not one of {ADJUDICATIONS}")
+            raise LabelError(f"{path}: entry {i} has adjudication {clean(repr(adjudication))}, not one of {ADJUDICATIONS}")
         if adjudication == "neither":
             if final is None:
                 raise LabelError(f"{path}: entry {i} has adjudication neither and needs a final label")
             _check_label(path, i, final, "final")
             if final == entry["label"]:
-                raise LabelError(f"{path}: entry {i} has final {final!r}, which must differ from its label")
+                raise LabelError(f"{path}: entry {i} has final {clean(repr(final))}, which must differ from its label")
+            if final == advisor_label:
+                # D29g: a final equal to the advisor's label is the advisor's ruling, which is adjudication: advisor.
+                raise LabelError(f"{path}: entry {i} has final {clean(repr(final))}, which must differ from advisor_label; use adjudication: advisor")
         elif final is not None:
             raise LabelError(f"{path}: entry {i} has a final label, which is only allowed with adjudication: neither")
-        gold.append(Gold(entry["fingerprint"], entry["label"], entry["source"], adjudication, final))
+        # D29f: an adjudication carries the advisor's label at the time of the ruling, and only an adjudication does.
+        if adjudication is None and advisor_label is not None:
+            raise LabelError(f"{path}: entry {i} has advisor_label, which is only allowed with an adjudication")
+        if adjudication is not None and advisor_label is None:
+            raise LabelError(f"{path}: entry {i} has an adjudication and needs advisor_label (the advisor's label when you ruled)")
+        if advisor_label is not None:
+            _check_label(path, i, advisor_label, "advisor_label")
+            if advisor_label == entry["label"]:
+                raise LabelError(f"{path}: entry {i} has advisor_label {clean(repr(advisor_label))}, which must differ from its label")
+        gold.append(Gold(entry["fingerprint"], entry["label"], entry["source"], adjudication, final, advisor_label))
     return gold
 
 
@@ -166,10 +180,13 @@ def kappa_band(kappa: float) -> str:
 
 
 def _final_label(g: Gold, predicted: str) -> str:
-    """The label that counts after adjudication (D29d): yours unless adjudicated, the advisor's, or `final`."""
-    if g.label == predicted or g.adjudication in (None, "you"):
+    """The label that counts after adjudication (D29d, D29f, D29g): yours unless adjudicated, the advisor's label at the ruling, or `final`.
+
+    A stale ruling (the advisor's answer no longer equals advisor_label) doesn't count, so it's yours.
+    """
+    if g.label == predicted or g.adjudication in (None, "you") or predicted != g.advisor_label:
         return g.label
-    return predicted if g.adjudication == "advisor" else str(g.final)
+    return str(g.advisor_label) if g.adjudication == "advisor" else str(g.final)
 
 
 def score(
@@ -194,6 +211,11 @@ def score(
             continue
         result.scored += 1
         pred = predicted[g.fingerprint]
+        # D29f: the advisor's answer changed since the ruling (e.g. after a rerun), so the ruling no longer applies.
+        # D29g: a stale ruling is not counted: it's listed, and it's a disagreement not yet adjudicated (if the labels still differ).
+        stale = bool(g.adjudication) and pred != g.advisor_label
+        if stale:
+            result.stale.append((g.fingerprint, str(g.advisor_label), pred, g.label))
         entry = (entries or {}).get(g.fingerprint, {})
         final = _final_label(g, pred)
         result.rows.append(Row(g.fingerprint, g.label, g.source, pred, str(entry.get("reason") or ""), str(entry.get("cited") or ""), final))
@@ -203,13 +225,11 @@ def score(
             result.actionable_missed.append(g.fingerprint)
         if g.label != pred:
             result.disagreements += 1
-            if g.adjudication:
+            if g.adjudication and not stale:
                 result.adjudicated += 1
                 result.you_right += g.adjudication == "you"
                 result.advisor_right += g.adjudication == "advisor"
                 result.neither += g.adjudication == "neither"
-        elif g.adjudication:
-            result.adjudication_ignored.append((g.fingerprint, "labels agree"))
     all_findings = findings if findings is not None else gold_fps | set(predicted)
     result.findings = len(all_findings)
     unlabeled = all_findings - gold_fps
@@ -325,6 +345,8 @@ def render(result: Result) -> str:
         f"  you were right: {result.you_right}  advisor was right: {result.advisor_right}  neither: {result.neither}",
         f"  agreement with the final labels: {_fraction(result.final_agreed, result.scored, final_value)}  kappa: {final_kappa}{partial}",
     ]
+    if result.stale:
+        lines.append(f"  stale adjudications (not counted): {len(result.stale)}")
     for reason in dict.fromkeys(r for _, r in result.adjudication_ignored):
         fps = [fp for fp, r in result.adjudication_ignored if r == reason]
         lines.append(f"adjudication ignored: {reason}:")

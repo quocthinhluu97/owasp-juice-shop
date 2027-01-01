@@ -17,7 +17,8 @@ labels:
 - fingerprint: secret:private-key:app/infrastructure/terraform/networking.tf:sha256:007e37e7efe98887b5886da2690d834de9c02e7e7f2dc702bbbb1d7ed2f5843a
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: private-key app/infrastructure/terraform/networking.tf:171'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: secret:private-key:app/lib/insecurity.ts:sha256:252770604bb12a292b2c2a2fa86eee7b639232b3a020c0b77eaa8e86247f1fa1
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: private-key app/lib/insecurity.ts:21'
@@ -27,38 +28,45 @@ labels:
 - fingerprint: secret:private-key:app/terraform/networking.tf:sha256:007e37e7efe98887b5886da2690d834de9c02e7e7f2dc702bbbb1d7ed2f5843a
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: private-key app/terraform/networking.tf:171'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:NSWG-ECO-428:base64url:0.0.6
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: NSWG-ECO-428 base64url@0.0.6'
 - fingerprint: vuln:CVE-2023-46233:crypto-js:3.3.0
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2023-46233 crypto-js@3.3.0'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-71851:crypto-js:3.3.0
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-71851 crypto-js@3.3.0'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-118664:decode-uri-component:0.2.2
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-118664 decode-uri-component@0.2.2'
   note: startup download only; attacker input cannot reach it (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-137200:engine.io:4.1.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-137200 engine.io@4.1.2'
   note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-144306:engine.io:4.1.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-144306 engine.io@4.1.2'
   note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-59725:engine.io:4.1.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-59725 engine.io@4.1.2'
   note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2020-15084:express-jwt:0.1.3
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2020-15084 express-jwt@0.1.3'
@@ -66,7 +74,8 @@ labels:
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2022-25881 http-cache-semantics@3.8.1'
   note: startup fetch with a configured URL; ReDoS needs a hostile server (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2015-9235:jsonwebtoken:0.1.0
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2015-9235 jsonwebtoken@0.1.0'
@@ -104,17 +113,20 @@ labels:
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-26996 minimatch@3.0.5'
   note: startup use with fixed patterns from config (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-27903:minimatch:3.0.5
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-27903 minimatch@3.0.5'
   note: startup use with fixed patterns from config (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-27904:minimatch:3.0.5
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-27904 minimatch@3.0.5'
   note: startup use with fixed patterns from config (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2017-18214:moment:2.0.0
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2017-18214 moment@2.0.0'
@@ -125,52 +137,62 @@ labels:
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2025-47935 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2025-47944:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2025-47944 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2025-48997:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2025-48997 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2025-7338:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2025-7338 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-2359:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-2359 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-3304:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-3304 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-3520:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-3520 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-5079:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-5079 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-77078:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-77078 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-82333:multer:1.4.5-lts.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-82333 multer@1.4.5-lts.2'
   note: reachable, not deliberate; accepted until the major upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2022-25887:sanitize-html:1.4.2
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2022-25887 sanitize-html@1.4.2'
@@ -178,12 +200,14 @@ labels:
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-33151 socket.io-parser@4.0.5'
   note: reachable before login; accepted (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-69185:socket.io-parser:4.0.5
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-69185 socket.io-parser@4.0.5'
   note: reachable before login; accepted (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-59873:tar:6.2.1
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-59873 tar@6.2.1'
@@ -254,24 +278,28 @@ labels:
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-101896 @angular/router@22.1.1'
   note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-111751:@angular/router:22.1.1
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-111751 @angular/router@22.1.1'
   note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-111752:@angular/router:22.1.1
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: CVE-2026-111752 @angular/router@22.1.1'
   note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: vuln:CVE-2026-93749:source-map-js:1.2.1
   label: not-reachable
   source: 'triage/waivers.yaml: CVE-2026-93749 source-map-js@1.2.1'
 - fingerprint: code:semgrep:javascript.express.security.audit.remote-property-injection.remote-property-injection:app/routes/currentUser.ts:31
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: javascript.express.security.audit.remote-property-injection.remote-property-injection app/routes/currentUser.ts:31'
-  adjudication: advisor  # advisor said: unsure
+  advisor_label: unsure
+  adjudication: advisor
 - fingerprint: code:semgrep:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:app/routes/login.ts:34
   label: deliberate-or-accepted
   source: 'triage/waivers.yaml: javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection app/routes/login.ts:34'
@@ -285,12 +313,14 @@ labels:
   label: actionable
   source: docs/findings/zap.md verdict table (plugin 10098)
   note: WARN; docs say 'Real, limited'; no accepted-risk decision recorded
-  adjudication: advisor  # advisor said: deliberate-or-accepted
+  advisor_label: deliberate-or-accepted
+  adjudication: advisor
 - fingerprint: dast:10110:http://juice:3000
   label: actionable
   source: docs/findings/zap.md verdict table (plugin 10110)
   note: WARN; docs say 'Real'; no accepted-risk decision recorded
-  adjudication: advisor  # advisor said: deliberate-or-accepted
+  advisor_label: deliberate-or-accepted
+  adjudication: advisor
 - fingerprint: dast:10063:http://juice:3000
   label: actionable
   source: docs/findings/zap.md verdict table (plugin 10063)
@@ -299,12 +329,14 @@ labels:
   label: actionable
   source: docs/findings/zap.md verdict table (plugin 2)
   note: WARN; docs say 'Real, minor'
-  adjudication: advisor  # advisor said: unsure
+  advisor_label: unsure
+  adjudication: advisor
 - fingerprint: dast:90004:http://juice:3000
   label: unsure
   source: docs/findings/zap.md verdict table (plugin 90004)
   note: docs say 'Hardening only'; not a defect and no decision recorded
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: dast:3:http://juice:3000
   label: false-positive
   source: docs/findings/zap.md verdict table (plugin 3)
@@ -317,19 +349,23 @@ labels:
   label: unsure
   source: docs/findings/zap.md verdict table (plugin 10109)
   note: docs say 'Informational'; no D4 label fits
-  adjudication: advisor  # advisor said: false-positive
+  advisor_label: false-positive
+  adjudication: advisor
 - fingerprint: dast:10049:http://juice:3000
   label: unsure
   source: docs/findings/zap.md verdict table (plugin 10049)
   note: docs say 'Informational'; no D4 label fits
-  adjudication: advisor  # advisor said: deliberate-or-accepted
+  advisor_label: deliberate-or-accepted
+  adjudication: advisor
 - fingerprint: iac:CKV_DOCKER_2:/app/Dockerfile:1
   label: deliberate-or-accepted
   source: docs/findings/checkov.md verdict table
   note: 'docs/findings/checkov.md: real, report-only by decision (no HEALTHCHECK; distroless)'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
 - fingerprint: iac:CKV_DOCKER_2:/app/infrastructure/Dockerfile:1
   label: deliberate-or-accepted
   source: docs/findings/checkov.md verdict table
   note: 'docs/findings/checkov.md: challenge material, never built'
-  adjudication: advisor  # advisor said: actionable
+  advisor_label: actionable
+  adjudication: advisor
