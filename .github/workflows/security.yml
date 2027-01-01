@@ -4,6 +4,7 @@
 # The triage job runs after all scan jobs (the five scanners and zizmor) and reads their artifacts;
 # it is the only job that decides pass/fail (gating-policy.md, D17 in .claude/plans/phase-7-triage.md).
 # The code-scanning job uploads the Semgrep, Checkov and zizmor SARIF to code scanning; it never gates.
+# Phase 10: advisor-tests runs the advisor's offline tests; it never gates.
 #
 # Phase 9 hardening (docs/findings/pipeline-hardening.md): checkout never persists credentials, every
 # action is pinned to a full commit SHA and kept current by Dependabot, a concurrency group cancels
@@ -933,3 +934,30 @@ jobs:
           path: reports/triage.json
           if-no-files-found: warn # an exit-2 run writes no triage.json
           retention-days: 7
+
+  # Test-only (plan amendment D18). Dependabot bumps the advisor pins (D5), and a breaking bump
+  # would otherwise look green in the advisor's offline tests. Not a required check, no secrets,
+  # no API calls: the tests use a fake claude runner (D25).
+  advisor-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install advisor dependencies (hash-locked)
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes -r advisor/requirements.txt
+
+      - name: Run advisor tests
+        run: |
+          set -euo pipefail
+          python -m pytest advisor/tests -q

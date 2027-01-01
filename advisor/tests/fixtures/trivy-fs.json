@@ -1,0 +1,28 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "app/",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "NSWG-ECO-428",
+          "PkgName": "base64url",
+          "InstalledVersion": "0.0.6",
+          "Severity": "HIGH",
+          "Title": "Out-of-bounds Read"
+        },
+        {
+          "VulnerabilityID": "GHSA-rvg8-pwq2-xj7q",
+          "PkgName": "base64url",
+          "InstalledVersion": "0.0.6",
+          "Severity": "MEDIUM",
+          "Title": "Out-of-bounds Read in base64url"
+        }
+      ]
+    }
+  ]
+}

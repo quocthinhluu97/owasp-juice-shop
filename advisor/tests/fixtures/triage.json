@@ -1,0 +1,724 @@
+{
+  "generated_at": "2026-12-12T13:54:34.907180+00:00",
+  "exit_code": 0,
+  "gate": "pass",
+  "blocking": 0,
+  "findings": [
+    {
+      "tool": "semgrep",
+      "rule_id": "package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age",
+      "category": "code",
+      "severity": "medium",
+      "location": "app/.npmrc:1",
+      "cve": null,
+      "cwe": "CWE-829",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "semgrep"
+      ],
+      "sources": [
+        "semgrep"
+      ],
+      "fingerprint": "code:semgrep:package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age:app/.npmrc:1",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 4",
+        "why": "package-manager config, not code: reported, never blocks (rule 4)",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age",
+      "category": "code",
+      "severity": "medium",
+      "location": "app/frontend/.npmrc:1",
+      "cve": null,
+      "cwe": "CWE-829",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "semgrep"
+      ],
+      "sources": [
+        "semgrep"
+      ],
+      "fingerprint": "code:semgrep:package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age:app/frontend/.npmrc:1",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 4",
+        "why": "package-manager config, not code: reported, never blocks (rule 4)",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop",
+      "category": "code",
+      "severity": "medium",
+      "location": "app/frontend/src/hacking-instructor/helpers/helpers.ts:49",
+      "cve": null,
+      "cwe": "CWE-915",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "semgrep"
+      ],
+      "sources": [
+        "semgrep"
+      ],
+      "fingerprint": "code:semgrep:javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop:app/frontend/src/hacking-instructor/helpers/helpers.ts:49",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 4",
+        "why": "Semgrep severity medium is below ERROR/HIGH/CRITICAL: report only.",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "semgrep",
+      "rule_id": "terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted",
+      "category": "code",
+      "severity": "medium",
+      "location": "app/infrastructure/terraform/main.tf:126",
+      "cve": null,
+      "cwe": "CWE-732",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "semgrep"
+      ],
+      "sources": [
+        "semgrep"
+      ],
+      "fingerprint": "code:semgrep:terraform.aws.security.aws-cloudwatch-log-group-unencrypted.aws-cloudwatch-log-group-unencrypted:app/infrastructure/terraform/main.tf:126",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 4",
+        "why": "challenge material (misplaced IaC files): reported, never blocks (rule 4)",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "zap",
+      "rule_id": "10055",
+      "category": "dast",
+      "severity": "medium",
+      "location": "http://juice:3000",
+      "cve": null,
+      "cwe": "CWE-693",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [
+        "/ [param=Content-Security-Policy]",
+        "/ftp [param=Content-Security-Policy]",
+        "/ftp/encrypt.pyc [param=Content-Security-Policy]",
+        "/sitemap.xml [param=Content-Security-Policy]"
+      ],
+      "names": [
+        "CSP: style-src unsafe-inline"
+      ],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "zap"
+      ],
+      "sources": [
+        "zap"
+      ],
+      "fingerprint": "dast:10055:http://juice:3000",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 6",
+        "why": "ZAP plugin 10055 is WARN in .zap/rules.tsv: report only (rule 6 gates FAIL).",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "zap",
+      "rule_id": "10098",
+      "category": "dast",
+      "severity": "medium",
+      "location": "http://juice:3000",
+      "cve": null,
+      "cwe": "CWE-264",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [
+        "/",
+        "/assets/public/favicon_js.ico",
+        "/robots.txt",
+        "/scripts.js",
+        "/sitemap.xml"
+      ],
+      "names": [
+        "Cross-Domain Misconfiguration"
+      ],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "zap"
+      ],
+      "sources": [
+        "zap"
+      ],
+      "fingerprint": "dast:10098:http://juice:3000",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 6",
+        "why": "ZAP plugin 10098 is WARN in .zap/rules.tsv: report only (rule 6 gates FAIL).",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "checkov",
+      "rule_id": "CKV_DOCKER_2",
+      "category": "iac",
+      "severity": "info",
+      "location": "/app/Dockerfile:1",
+      "cve": null,
+      "cwe": null,
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "checkov"
+      ],
+      "sources": [
+        "checkov"
+      ],
+      "fingerprint": "iac:CKV_DOCKER_2:/app/Dockerfile:1",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 5",
+        "why": "CKV_DOCKER_2 is not in the rule 5 list: report only, rule 5.",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "checkov",
+      "rule_id": "CKV_DOCKER_2",
+      "category": "iac",
+      "severity": "info",
+      "location": "/app/infrastructure/Dockerfile:1",
+      "cve": null,
+      "cwe": null,
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": null,
+      "hints": [],
+      "tools": [
+        "checkov"
+      ],
+      "sources": [
+        "checkov"
+      ],
+      "fingerprint": "iac:CKV_DOCKER_2:/app/infrastructure/Dockerfile:1",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 5",
+        "why": "CKV_DOCKER_2 in app/infrastructure: challenge material, reported never gates (rule 5).",
+        "next_step": "Nothing to do for the gate."
+      }
+    },
+    {
+      "tool": "trivy",
+      "rule_id": "CVE-2026-109383",
+      "category": "vuln",
+      "severity": "high",
+      "location": "undici@7.29.0",
+      "cve": "CVE-2026-109383",
+      "cwe": "CWE-295",
+      "fixed_version": [
+        "6.29.1",
+        "7.30.1",
+        "8.12.2"
+      ],
+      "relationship": "indirect",
+      "parents": [
+        "jsdom@29.1.1"
+      ],
+      "instances": [],
+      "names": [],
+      "top_parents": [
+        "jsdom@29.1.1"
+      ],
+      "kev": "not_in_kev",
+      "hints": [
+        "dependency: indirect",
+        "dependency: devOptional in trivy-fs:app/frontend/package-lock.json (Trivy counts it as production)",
+        "presence: fs only",
+        "stage: build stage only (via jsdom@29.1.1)",
+        "import: no grep-level evidence in first-party backend code"
+      ],
+      "tools": [
+        "trivy"
+      ],
+      "sources": [
+        "trivy-fs:app/frontend/package-lock.json"
+      ],
+      "fingerprint": "vuln:CVE-2026-109383:undici:7.29.0",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 3",
+        "why": "high CVE-2026-109383 is build stage only (via jsdom@29.1.1): reported, not gated by rule 3 (D7 build-tool exception).",
+        "next_step": "Nothing to do for the gate; upgrade when convenient."
+      }
+    },
+    {
+      "tool": "trivy",
+      "rule_id": "CVE-2026-109829",
+      "category": "vuln",
+      "severity": "high",
+      "location": "undici@7.29.0",
+      "cve": "CVE-2026-109829",
+      "cwe": "CWE-346",
+      "fixed_version": [
+        "7.30.1",
+        "8.12.2"
+      ],
+      "relationship": "indirect",
+      "parents": [
+        "jsdom@29.1.1"
+      ],
+      "instances": [],
+      "names": [],
+      "top_parents": [
+        "jsdom@29.1.1"
+      ],
+      "kev": "not_in_kev",
+      "hints": [
+        "dependency: indirect",
+        "dependency: devOptional in trivy-fs:app/frontend/package-lock.json (Trivy counts it as production)",
+        "presence: fs only",
+        "stage: build stage only (via jsdom@29.1.1)",
+        "import: no grep-level evidence in first-party backend code"
+      ],
+      "tools": [
+        "trivy"
+      ],
+      "sources": [
+        "trivy-fs:app/frontend/package-lock.json"
+      ],
+      "fingerprint": "vuln:CVE-2026-109829:undici:7.29.0",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 3",
+        "why": "high CVE-2026-109829 is build stage only (via jsdom@29.1.1): reported, not gated by rule 3 (D7 build-tool exception).",
+        "next_step": "Nothing to do for the gate; upgrade when convenient."
+      }
+    },
+    {
+      "tool": "trivy",
+      "rule_id": "CVE-2026-109869",
+      "category": "vuln",
+      "severity": "high",
+      "location": "undici@7.29.0",
+      "cve": "CVE-2026-109869",
+      "cwe": "CWE-248",
+      "fixed_version": [
+        "6.29.1",
+        "7.30.1",
+        "8.12.2"
+      ],
+      "relationship": "indirect",
+      "parents": [
+        "jsdom@29.1.1"
+      ],
+      "instances": [],
+      "names": [],
+      "top_parents": [
+        "jsdom@29.1.1"
+      ],
+      "kev": "not_in_kev",
+      "hints": [
+        "dependency: indirect",
+        "dependency: devOptional in trivy-fs:app/frontend/package-lock.json (Trivy counts it as production)",
+        "presence: fs only",
+        "stage: build stage only (via jsdom@29.1.1)",
+        "import: no grep-level evidence in first-party backend code"
+      ],
+      "tools": [
+        "trivy"
+      ],
+      "sources": [
+        "trivy-fs:app/frontend/package-lock.json"
+      ],
+      "fingerprint": "vuln:CVE-2026-109869:undici:7.29.0",
+      "verdict": {
+        "blocking": false,
+        "rule": "rule 3",
+        "why": "high CVE-2026-109869 is build stage only (via jsdom@29.1.1): reported, not gated by rule 3 (D7 build-tool exception).",
+        "next_step": "Nothing to do for the gate; upgrade when convenient."
+      }
+    },
+    {
+      "tool": "trivy",
+      "rule_id": "CVE-2026-102010",
+      "category": "vuln",
+      "severity": "medium",
+      "location": "gcc-14-base@14.2.0-19",
+      "cve": "CVE-2026-102010",
+      "cwe": "CWE-825",
+      "fixed_version": [],
+      "relationship": null,
+      "parents": [],
+      "instances": [],
+      "names": [],
+      "top_parents": [],
+      "kev": "not_in_kev",
+      "hints": [
+        "dependency: image package (no lockfile relationship in the image report)",
+        "presence: image only",
+        "import: no grep-level evidence in first-party backend code"
+      ],
+      "tools": [
+        "trivy"
+      ],
+      "sources": [
+        "trivy-image"
+      ],
+      "fingerprint": "vuln:CVE-2026-102010:gcc-14-base:14.2.0-19",
+      "verdict": {
+        "blocking": false,
+        "rule": null,
+        "why": "medium severity is not a gating class (rules 2 and 3 gate critical/high or KEV).",
+        "next_step": "none"
+      }
+    },
+    {
+      "tool": "trivy",
+      "rule_id": "GHSA-rvg8-pwq2-xj7q",
+      "category": "vuln",
+      "severity": "medium",
+      "location": "base64url@0.0.6",
+      "cve": null,
+      "cwe": null,
+      "fixed_version": [
+        "3.0.0"
+      ],
+      "relationship": "indirect",
+      "parents": [
+        "jwa@0.0.1",
+        "jws@0.2.6"
+      ],
+      "instances": [],
+      "names": [],
+      "top_parents": [
+        "express-jwt@0.1.3",
+        "jsonwebtoken@0.4.0"
+      ],
+      "kev": "not_checkable",
+      "hints": [
+        "dependency: indirect",
+        "presence: image and fs",
+        "stage: reached from production dependency (express-jwt@0.1.3, jsonwebtoken@0.4.0)",
+        "import: no grep-level evidence in first-party backend code"
+      ],
+      "tools": [
+        "trivy"
+      ],
+      "sources": [
+        "trivy-image",
+        "trivy-fs:app/package-lock.json"
+      ],
+      "fingerprint": "vuln:GHSA-rvg8-pwq2-xj7q:base64url:0.0.6",
+      "verdict": {
+        "blocking": false,
+        "rule": null,
+        "why": "medium severity is not a gating class (rules 2 and 3 gate critical/high or KEV).",
+        "next_step": "none"
+      }
+    }
+  ],
+  "waived": [
+    {
+      "finding": {
+        "tool": "gitleaks",
+        "rule_id": "key-files",
+        "category": "secret",
+        "severity": "high",
+        "location": "app/ctf.key:0",
+        "cve": null,
+        "cwe": null,
+        "fixed_version": [],
+        "relationship": null,
+        "parents": [],
+        "instances": [],
+        "names": [],
+        "top_parents": [],
+        "kev": null,
+        "hints": [],
+        "tools": [
+          "gitleaks"
+        ],
+        "sources": [
+          "gitleaks"
+        ],
+        "fingerprint": "secret:key-files:app/ctf.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 1,
+        "fingerprint": "secret:key-files:app/ctf.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "cve": null,
+        "package": null,
+        "reason": "Juice Shop CTF flag-code key, shipped upstream as challenge material (docs/findings/gitleaks.md); not a credential for anything we run. The fingerprint hashes an empty string (the key-files rule matches the file name, not the content), so this waiver covers the file whatever it contains; re-check it if the file changes.",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    },
+    {
+      "finding": {
+        "tool": "gitleaks",
+        "rule_id": "key-files",
+        "category": "secret",
+        "severity": "high",
+        "location": "app/encryptionkeys/premium.key:0",
+        "cve": null,
+        "cwe": null,
+        "fixed_version": [],
+        "relationship": null,
+        "parents": [],
+        "instances": [],
+        "names": [],
+        "top_parents": [],
+        "kev": null,
+        "hints": [],
+        "tools": [
+          "gitleaks"
+        ],
+        "sources": [
+          "gitleaks"
+        ],
+        "fingerprint": "secret:key-files:app/encryptionkeys/premium.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 4,
+        "fingerprint": "secret:key-files:app/encryptionkeys/premium.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "cve": null,
+        "package": null,
+        "reason": "Juice Shop premium-content key, shipped upstream as challenge material (docs/findings/gitleaks.md); not a credential for anything we run. The fingerprint hashes an empty string (the key-files rule matches the file name, not the content), so this waiver covers the file whatever it contains; re-check it if the file changes.",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    },
+    {
+      "finding": {
+        "tool": "semgrep",
+        "rule_id": "javascript.express.security.audit.remote-property-injection.remote-property-injection",
+        "category": "code",
+        "severity": "high",
+        "location": "app/routes/currentUser.ts:31",
+        "cve": null,
+        "cwe": "CWE-522",
+        "fixed_version": [],
+        "relationship": null,
+        "parents": [],
+        "instances": [],
+        "names": [],
+        "top_parents": [],
+        "kev": null,
+        "hints": [],
+        "tools": [
+          "semgrep"
+        ],
+        "sources": [
+          "semgrep"
+        ],
+        "fingerprint": "code:semgrep:javascript.express.security.audit.remote-property-injection.remote-property-injection:app/routes/currentUser.ts:31",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 73,
+        "fingerprint": "code:semgrep:javascript.express.security.audit.remote-property-injection.remote-property-injection:app/routes/currentUser.ts:31",
+        "cve": null,
+        "package": null,
+        "reason": "Deliberate property injection (?fields=password) for the 'password hash leak' challenge (docs/findings/semgrep.md).",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    },
+    {
+      "finding": {
+        "tool": "zap",
+        "rule_id": "10028",
+        "category": "dast",
+        "severity": "high",
+        "location": "http://juice:3000",
+        "cve": null,
+        "cwe": "CWE-601",
+        "fixed_version": [],
+        "relationship": null,
+        "parents": [],
+        "instances": [
+          "/redirect [param=to]"
+        ],
+        "names": [
+          "Off-site Redirect"
+        ],
+        "top_parents": [],
+        "kev": null,
+        "hints": [],
+        "tools": [
+          "zap"
+        ],
+        "sources": [
+          "zap"
+        ],
+        "fingerprint": "dast:10028:http://juice:3000",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 76,
+        "fingerprint": "dast:10028:http://juice:3000",
+        "cve": null,
+        "package": null,
+        "reason": "Deliberate open redirect for the /redirect?to= challenge (docs/findings/zap.md); a code fix would break the challenge.",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    },
+    {
+      "finding": {
+        "tool": "trivy",
+        "rule_id": "NSWG-ECO-428",
+        "category": "vuln",
+        "severity": "high",
+        "location": "base64url@0.0.6",
+        "cve": null,
+        "cwe": null,
+        "fixed_version": [
+          ">=3.0.0"
+        ],
+        "relationship": "indirect",
+        "parents": [
+          "jwa@0.0.1",
+          "jws@0.2.6"
+        ],
+        "instances": [],
+        "names": [],
+        "top_parents": [
+          "express-jwt@0.1.3",
+          "jsonwebtoken@0.4.0"
+        ],
+        "kev": "not_checkable",
+        "hints": [
+          "dependency: indirect",
+          "presence: image and fs",
+          "stage: reached from production dependency (express-jwt@0.1.3, jsonwebtoken@0.4.0)",
+          "import: no grep-level evidence in first-party backend code"
+        ],
+        "tools": [
+          "trivy"
+        ],
+        "sources": [
+          "trivy-image",
+          "trivy-fs:app/package-lock.json"
+        ],
+        "fingerprint": "vuln:NSWG-ECO-428:base64url:0.0.6",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 12,
+        "fingerprint": "vuln:NSWG-ECO-428:base64url:0.0.6",
+        "cve": null,
+        "package": null,
+        "reason": "Pulled in only via jwa 0.0.1 / jws 0.2.6 under the deliberate jsonwebtoken pins (JWT challenges); fixed only by bumping those.",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    },
+    {
+      "finding": {
+        "tool": "trivy",
+        "rule_id": "NSWG-ECO-428",
+        "category": "vuln",
+        "severity": "high",
+        "location": "base64url@0.0.6",
+        "cve": null,
+        "cwe": null,
+        "fixed_version": [
+          ">=3.0.0"
+        ],
+        "relationship": "indirect",
+        "parents": [
+          "jwa@0.0.1",
+          "jws@0.2.6"
+        ],
+        "instances": [],
+        "names": [],
+        "top_parents": [
+          "express-jwt@0.1.3",
+          "jsonwebtoken@0.4.0"
+        ],
+        "kev": "not_checkable",
+        "hints": [
+          "dependency: indirect",
+          "presence: image and fs",
+          "stage: reached from production dependency (express-jwt@0.1.3, jsonwebtoken@0.4.0)",
+          "import: no grep-level evidence in first-party backend code"
+        ],
+        "tools": [
+          "trivy"
+        ],
+        "sources": [
+          "trivy-image",
+          "trivy-fs:app/package-lock.json"
+        ],
+        "fingerprint": "vuln:NSWG-ECO-428:base64url:0.0.6",
+        "verdict": null
+      },
+      "waiver": {
+        "index": 12,
+        "fingerprint": "vuln:NSWG-ECO-428:base64url:0.0.6",
+        "cve": null,
+        "package": null,
+        "reason": "Pulled in only via jwa 0.0.1 / jws 0.2.6 under the deliberate jsonwebtoken pins (JWT challenges); fixed only by bumping those.",
+        "owner": "quocthinhluu97",
+        "expires": "2027-01-16"
+      }
+    }
+  ],
+  "expired": [],
+  "warnings": []
+}

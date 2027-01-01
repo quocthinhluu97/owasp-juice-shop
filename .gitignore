@@ -11,3 +11,6 @@ triage/.cache/
 
 # Trivy vulnerability DB cache (phase 3)
 /.cache/
+
+# Advisor caches and virtualenv (phase 10). The .venv/ rule above already covers advisor/.venv.
+advisor/.cache/
