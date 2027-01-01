@@ -46,6 +46,8 @@ class Gold:
     adjudication: str | None = None  # D29d: you | advisor | neither
     final: str | None = None  # D29d: required when adjudication is neither
     advisor_label: str | None = None  # D29f: the advisor's label at the time of the ruling; required with adjudication
+    advisor_reason: str | None = None  # D29h: the advisor's reason for advisor_label (a snapshot, never compared with advisor.json)
+    ruling_reason: str | None = None  # D29h: your reason for the ruling; without it the ruling isn't counted
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class Result:
     you_right: int = 0
     advisor_right: int = 0
     neither: int = 0
+    no_ruling_reason: int = 0  # D29h: adjudicated, not stale, and without ruling_reason: not counted
     final_agreed: int = 0
     final_kappa: float | None = None
     adjudication_ignored: list[tuple[str, str]] = field(default_factory=list)  # (fingerprint, reason)
@@ -132,7 +135,15 @@ def load_labels(path: Path) -> list[Gold]:
             _check_label(path, i, advisor_label, "advisor_label")
             if advisor_label == entry["label"]:
                 raise LabelError(f"{path}: entry {i} has advisor_label {clean(repr(advisor_label))}, which must differ from its label")
-        gold.append(Gold(entry["fingerprint"], entry["label"], entry["source"], adjudication, final, advisor_label))
+        # D29h: the two reason fields exist only on an adjudication, and when present they're non-empty text (a key with no value is an error).
+        for name in ("advisor_reason", "ruling_reason"):
+            if name not in entry:
+                continue
+            if adjudication is None:
+                raise LabelError(f"{path}: entry {i} has {name}, which is only allowed with an adjudication")
+            if not isinstance(entry[name], str) or not clean(entry[name]).strip():
+                raise LabelError(f"{path}: entry {i} has {name} that isn't a non-empty string")
+        gold.append(Gold(entry["fingerprint"], entry["label"], entry["source"], adjudication, final, advisor_label, entry.get("advisor_reason"), entry.get("ruling_reason")))
     return gold
 
 
@@ -179,12 +190,17 @@ def kappa_band(kappa: float) -> str:
     return "almost perfect"
 
 
-def _final_label(g: Gold, predicted: str) -> str:
-    """The label that counts after adjudication (D29d, D29f, D29g): yours unless adjudicated, the advisor's label at the ruling, or `final`.
+def _counts(g: Gold, predicted: str) -> bool:
+    """A ruling counts (D29g (a), D29h) when it's an adjudication, not stale (the advisor's answer still equals advisor_label), and has a ruling_reason."""
+    return bool(g.adjudication) and predicted == g.advisor_label and bool(g.ruling_reason)
 
-    A stale ruling (the advisor's answer no longer equals advisor_label) doesn't count, so it's yours.
+
+def _final_label(g: Gold, predicted: str) -> str:
+    """The label that counts after adjudication (D29d, D29f, D29g, D29h): yours unless a counted ruling says otherwise.
+
+    A stale ruling, or one without ruling_reason, doesn't count, so it's yours.
     """
-    if g.label == predicted or g.adjudication in (None, "you") or predicted != g.advisor_label:
+    if g.label == predicted or g.adjudication in (None, "you") or not _counts(g, predicted):
         return g.label
     return str(g.advisor_label) if g.adjudication == "advisor" else str(g.final)
 
@@ -225,11 +241,13 @@ def score(
             result.actionable_missed.append(g.fingerprint)
         if g.label != pred:
             result.disagreements += 1
-            if g.adjudication and not stale:
+            if _counts(g, pred):
                 result.adjudicated += 1
                 result.you_right += g.adjudication == "you"
                 result.advisor_right += g.adjudication == "advisor"
                 result.neither += g.adjudication == "neither"
+            elif g.adjudication and not stale:
+                result.no_ruling_reason += 1  # D29h: not counted, so it stays in not yet
     all_findings = findings if findings is not None else gold_fps | set(predicted)
     result.findings = len(all_findings)
     unlabeled = all_findings - gold_fps
@@ -347,6 +365,8 @@ def render(result: Result) -> str:
     ]
     if result.stale:
         lines.append(f"  stale adjudications (not counted): {len(result.stale)}")
+    if result.no_ruling_reason:
+        lines.append(f"  rulings without ruling_reason (not counted): {result.no_ruling_reason}")
     for reason in dict.fromkeys(r for _, r in result.adjudication_ignored):
         fps = [fp for fp, r in result.adjudication_ignored if r == reason]
         lines.append(f"adjudication ignored: {reason}:")

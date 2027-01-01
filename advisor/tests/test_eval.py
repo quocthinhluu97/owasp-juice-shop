@@ -379,9 +379,9 @@ def test_advisor_label_rules_are_errors(tmp_path, extra):
 
 def test_adjudication_counts_and_final_agreement():
     gold = [
-        Gold("fp:1", "actionable", "t", "you", advisor_label="not-reachable"),  # you were right: final actionable
-        Gold("fp:2", "not-reachable", "t", "advisor", advisor_label="actionable"),  # advisor was right: final = advisor_label
-        Gold("fp:3", "unsure", "t", "neither", "actionable", advisor_label="false-positive"),  # neither: final actionable (differs from both)
+        Gold("fp:1", "actionable", "t", "you", advisor_label="not-reachable", ruling_reason="r"),  # you were right: final actionable
+        Gold("fp:2", "not-reachable", "t", "advisor", advisor_label="actionable", ruling_reason="r"),  # advisor was right: final = advisor_label
+        Gold("fp:3", "unsure", "t", "neither", "actionable", advisor_label="false-positive", ruling_reason="r"),  # neither: final actionable (differs from both)
         Gold("fp:4", "actionable", "t"),  # not yet adjudicated: final = yours
     ]
     predicted = {"fp:1": "not-reachable", "fp:2": "actionable", "fp:3": "false-positive", "fp:4": "unsure"}
@@ -481,7 +481,7 @@ def test_join_error_prints_label_fingerprints_cleaned(tmp_path, capsys):
 
 
 def test_fully_adjudicated_has_no_partial_marker():
-    gold = [Gold("fp:1", "actionable", "t", "you", advisor_label="unsure")]
+    gold = [Gold("fp:1", "actionable", "t", "you", advisor_label="unsure", ruling_reason="r")]
     text = render(score(gold, {"fp:1": "unsure"}))
     assert "disagreements: 1  adjudicated: 1  not yet: 0" in text and "partial" not in text
 
@@ -493,7 +493,7 @@ def test_cli_adjudication_exit_codes_and_ignored_listing(tmp_path, capsys):
     (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "unsure"}}}), encoding="utf-8")
     labels = tmp_path / "labels.yaml"
     labels.write_text(
-        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n'
+        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n    ruling_reason: "r"\n'
         '  - fingerprint: "fp:c"\n    label: unsure\n    source: "y"\n    advisor_label: actionable\n    adjudication: you\n',
         encoding="utf-8",
     )
@@ -540,3 +540,110 @@ def test_old_reference_adjudication_is_rejected_by_the_cli(tmp_path, capsys):
     assert eval_main([str(reports), "--labels", str(labels)]) == 2
     err = capsys.readouterr().err
     assert "'reference'" in err and "not one of ('you', 'advisor', 'neither')" in err
+
+
+def test_reason_fields_load_and_round_trip_quoting(tmp_path):
+    # D29h: advisor_reason and ruling_reason load as text; a single-quoted scalar keeps its apostrophes.
+    path = tmp_path / "labels.yaml"
+    path.write_text(
+        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: you\n'
+        "    advisor_reason: 'it''s the advisor''s reason'\n    ruling_reason: \"my reason\"\n",
+        encoding="utf-8",
+    )
+    assert load_labels(path) == [Gold("fp:a", "actionable", "x", "you", advisor_label="unsure", advisor_reason="it's the advisor's reason", ruling_reason="my reason")]
+
+
+@pytest.mark.parametrize("extra", ['    advisor_reason: "r"\n', '    ruling_reason: "r"\n'])
+def test_reason_fields_need_an_adjudication(tmp_path, extra):
+    path = tmp_path / "labels.yaml"
+    path.write_text('labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n' + extra, encoding="utf-8")
+    with pytest.raises(LabelError, match="only allowed with an adjudication"):
+        load_labels(path)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '    ruling_reason: ""\n',  # empty
+        '    ruling_reason: "   "\n',  # blank
+        "    ruling_reason:\n",  # no value (null)
+        "    ruling_reason: 5\n",  # not a string
+        "    ruling_reason: [a]\n",
+        '    advisor_reason: ""\n',
+        "    advisor_reason: 7\n",
+        '    advisor_reason: "\\x07"\n',  # only a control character: empty after clean()
+        '    ruling_reason: "\\x07"\n',
+        '    advisor_reason: "\\x1b[2J"\n',  # only an ANSI escape: empty after clean()
+        '    ruling_reason: "\\x1b[2J"\n',
+    ],
+)
+def test_reason_fields_must_be_non_empty_strings(tmp_path, extra):
+    path = tmp_path / "labels.yaml"
+    path.write_text('labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: you\n' + extra, encoding="utf-8")
+    with pytest.raises(LabelError, match="non-empty string"):
+        load_labels(path)
+
+
+@pytest.mark.parametrize("adjudication", ["you", "advisor"])
+def test_ruling_without_ruling_reason_is_not_counted(adjudication):
+    # D29h: not counted, like a stale ruling: it's in not yet, its final label is yours, and the reason line is printed.
+    gold = [Gold("fp:a", "actionable", "t", adjudication, advisor_label="unsure")]
+    result = score(gold, {"fp:a": "unsure"})
+    assert result.disagreements == 1 and result.adjudicated == 0 and result.no_ruling_reason == 1 and result.stale == []
+    assert (result.you_right, result.advisor_right, result.neither) == (0, 0, 0)
+    assert result.rows[0].final == "actionable"
+    text = render(result)
+    assert "disagreements: 1  adjudicated: 0  not yet: 1" in text
+    assert "rulings without ruling_reason (not counted): 1" in text
+    # final pair (actionable, unsure): A=0, chance S=0, kappa = 0
+    assert "agreement with the final labels: 0 / 1 = 0.00  kappa: 0.00  (partial: 1 not adjudicated)" in text
+
+
+def test_neither_without_ruling_reason_is_not_counted_and_keeps_your_label():
+    # D29h: a neither ruling without ruling_reason isn't counted either: it's in not yet, its final label is yours (not the ruled final).
+    gold = [Gold("fp:a", "actionable", "t", "neither", "false-positive", advisor_label="unsure")]
+    result = score(gold, {"fp:a": "unsure"})
+    assert result.rows[0].final == "actionable"
+    assert result.neither == 0 and result.adjudicated == 0 and result.no_ruling_reason == 1
+    assert result.disagreements == 1 and result.stale == []
+
+
+def test_ruling_with_ruling_reason_counts_as_before():
+    gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure", ruling_reason="checked the code")]
+    result = score(gold, {"fp:a": "unsure"})
+    assert result.adjudicated == 1 and result.advisor_right == 1 and result.no_ruling_reason == 0
+    text = render(result)
+    assert "disagreements: 1  adjudicated: 1  not yet: 0" in text
+    assert "rulings without ruling_reason" not in text and "partial" not in text
+    # final pair (unsure, unsure): A=1, chance S=1, kappa = (1*1 - 1) / (1 - 1) is n/a; agreement is 1 / 1
+    assert "agreement with the final labels: 1 / 1 = 1.00  kappa: n/a" in text
+
+
+def test_stale_ruling_without_ruling_reason_is_counted_once_in_not_yet():
+    # D29g (a) + D29h: stale and reason-less is one entry in not yet. The reason line doesn't repeat it.
+    gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure")]
+    result = score(gold, {"fp:a": "not-reachable"})
+    assert result.stale and result.no_ruling_reason == 0
+    text = render(result)
+    assert "disagreements: 1  adjudicated: 0  not yet: 1" in text
+    assert "stale adjudications (not counted): 1" in text
+    assert "rulings without ruling_reason" not in text
+
+
+def test_cli_ruling_without_ruling_reason_exits_0_and_says_so(tmp_path, capsys):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:a": {"label": "unsure", "reason": "r"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text(
+        'labels:\n  - fingerprint: "fp:a"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: advisor\n'
+        "    advisor_reason: 'r'\n",
+        encoding="utf-8",
+    )
+    assert eval_main([str(reports), "--labels", str(labels)]) == 0
+    captured = capsys.readouterr()
+    assert "disagreements: 1  adjudicated: 0  not yet: 1" in captured.out
+    assert "rulings without ruling_reason (not counted): 1" in captured.out
+    assert "(partial: 1 not adjudicated)" in captured.out
+    assert captured.err == ""
