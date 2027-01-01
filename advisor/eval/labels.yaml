@@ -361,7 +361,7 @@ labels:
   note: WARN; docs say 'Real, minor'
   advisor_label: unsure
   advisor_reason: 'ZAP flagged a low-severity private IP (CWE-497) in Juice Shop''s application-configuration endpoint, which is deliberately public and serves the app config to the frontend. The unit does not show which string matched, so I can''t tell a real internal address (intended or not) from a version-like va...'
-  adjudication: advisor
+  adjudication: you
 - fingerprint: dast:90004:http://juice:3000
   label: unsure
   source: docs/findings/zap.md verdict table (plugin 90004)

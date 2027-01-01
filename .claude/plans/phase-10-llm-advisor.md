@@ -1,12 +1,13 @@
 # Phase 10: LLM advisor (Track A of the AIOps extension)
 
-Status: **re-approved 2026-12-19 (backend change); in progress: S0–S5, S7, S7a, S7b done; S7c done (D29f/D29g); S7d done (D29h); S8 run done, go/no-go pending; next S6 adjudication (you)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: **re-approved 2026-12-19 (backend change); in progress: S0–S5, S7, S7a, S7b done; S7c done (D29f/D29g); S7d done (D29h); S7e done (D29i); S8 run done, go/no-go pending; next S6 adjudication (you)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
 
 D28/S7a Approved: 2026-12-31 (user)
 D29/S7b Approved: 2027-01-01 (user, without `adjudicated_against`)
 D29e Approved: 2027-01-01 (user)
 D29f/S7c Approved: 2027-01-01 (user)
 D29h/S7d Approved: 2027-01-01 (user)
+D29i/S7e Approved: 2027-01-01 (user)
 
 ## Backend change (2026-12-19, user decision)
 
@@ -129,6 +130,12 @@ These enforce the approved decisions above; they don't change them.
     Field order in an entry: `fingerprint`, `label`, `source`, any `note`/`borderline`, `advisor_label`, `advisor_reason`, `adjudication`, `final` (if neither), `ruling_reason`.
     Reason: a reviewer needs both the advisor's argument and the user's reason to judge a ruling; `adjudication: you` with no reason is only an assertion. Counting a reason-less ruling as "not yet" makes the 36 placeholder rulings show their true state (not reviewed) while the eval keeps working during S6.
     Consequence for the real data: after S7d, `advisor.eval reports/ci-pr9-final` shows disagreements 36, adjudicated 0, not yet 36, and the final-agreement line with the partial marker; the first-pass numbers (agreement 51 / 87 = 0.59, kappa 0.42 (moderate)) are unchanged.
+  - **D29i (user, 2027-01-01): `ruling_reason` optional; settled disagreements hidden from the listings.** Supersedes the counting part of D29h.
+    - (a) `ruling_reason` is optional. An adjudication counts whether or not it has a `ruling_reason`. The "not counted" path for a reason-less ruling and the `rulings without ruling_reason (not counted): N` line are removed. The D29h field rules stay: `advisor_reason` / `ruling_reason` only with `adjudication`, non-empty after `clean()`. Stale handling (D29f, D29g (a)) is unchanged.
+    - (b) A disagreement is **settled** when its adjudication is `you` or `advisor` and it is not stale. Settled findings are left out of the "you said actionable, advisor didn't" block list and out of `--details`. `adjudication: neither` counts as adjudicated (final label = `final`, as before) but is **not** hidden: it stays listed, as a case worth another look. Unadjudicated and stale disagreements stay listed.
+    - (c) The summary count `you said actionable, advisor didn't: N` is unchanged (it measures the advisor's first pass and the S8 go/no-go bar uses it); when any of them are settled it gets ` (settled: M)` appended. When every block in the list is hidden, the list heading prints `you said actionable, advisor didn't: all settled (M hidden)`; when some are hidden it prints the remaining blocks and a line `  settled (hidden): M`. `--details` likewise prints `  settled (hidden): K` for hidden other disagreements, and `other disagreements: none` only when nothing remains and nothing is hidden (otherwise `other disagreements: all settled (K hidden)`).
+    - (d) Exit codes unchanged (exit 2 for stale, for a human-actionable finding the advisor didn't answer, and for load errors).
+    Reason: the user wants a decided disagreement off the working list, and a reason to be optional. Consequence: the 36 placeholder `adjudication: advisor` entries now count as settled (adjudicated 36, advisor was right 36) and are hidden; the user removes any placeholder adjudication not actually decided.
   - Exit codes unchanged: 0 ok, 2 error or a gold-actionable finding unanswered; never 1. All printed strings from the input files still go through the D28 control-character stripping.
 
 ## Steps
@@ -183,7 +190,7 @@ These enforce the approved decisions above; they don't change them.
 
 ☐ **S6 (you)** Eval set: Claude drafts `advisor/eval/labels.yaml` mapping each labelled finding (waivers + docs tables) to a D4 label, with its source. **(you)** reviews every label; this is judgement.
 - Check: each entry joins to a fingerprint in the triage output.
-- Status (2027-01-01): ☐. `labels.yaml` is still the Claude draft (87 labels, 24 marked borderline); not reviewed. Sources were rewritten on 2026-12-31 from "waivers.yaml entry N" to the waiver's finding comment (all 76 checked by fingerprint). Under D29 the review is done as adjudication of the 36 disagreements. S7c done: each adjudicated entry now carries `advisor_label`; all 36 are still the placeholder `adjudication: advisor`. S7d (D29h) adds `advisor_reason` and `ruling_reason`; a ruling counts only once it has a `ruling_reason`.
+- Status (2027-01-01): ☐. `labels.yaml` is still the Claude draft (87 labels, 24 marked borderline); not reviewed. Sources were rewritten on 2026-12-31 from "waivers.yaml entry N" to the waiver's finding comment (all 76 checked by fingerprint). Under D29 the review is done as adjudication of the 36 disagreements. S7c done: each adjudicated entry now carries `advisor_label`; all 36 are still the placeholder `adjudication: advisor`. S7d (D29h) adds `advisor_reason` and `ruling_reason`; a ruling counts only once it has a `ruling_reason`. Under D29i a reason is optional and any `you`/`advisor` adjudication is settled; the 36 placeholders count as settled until the user removes the undecided ones.
 
 ✅ **S7** Eval runner `python -m advisor.eval`: confusion matrix, per-label precision and recall, and the critical metric **"actionable missed"** (a human-`actionable` finding labelled anything else).
 - Check: tests on a toy set.
@@ -207,6 +214,10 @@ These enforce the approved decisions above; they don't change them.
 - Check: both test suites pass; `advisor/.venv/bin/python -m advisor.eval reports/ci-pr9-final` exits 0 with agreement 51 / 87 = 0.59, kappa 0.42 (moderate), disagreements 36, adjudicated 0, not yet 36, the line `rulings without ruling_reason (not counted): 36`, and the partial marker; `grep -c 'advisor_reason:' advisor/eval/labels.yaml` = 36; `grep -c 'ruling_reason:' advisor/eval/labels.yaml` = 0. No `claude` calls.
 - Review round 1 (2027-01-01): clean, no bugs. Follow-ups approved by the user: a `neither` test without `ruling_reason`, the stale-and-reason-less wording above, and rejecting reasons that are empty after `clean()`. Then a final review.
   - Result (2027-01-01): code-reviewed clean after two rounds. Advisor tests: 313 passed; triage tests: 318 passed. The eval on `reports/ci-pr9-final` prints agreement 51 / 87 = 0.59, kappa 0.42 (moderate), disagreements 36, adjudicated 0, not yet 36, `rulings without ruling_reason (not counted): 36`. labels.yaml: 36 `advisor_reason` fields, no `ruling_reason`.
+
+✅ **S7e** Optional `ruling_reason`; settled disagreements hidden (D29i). Change `advisor/eval/score.py` (remove the reason-less not-counted path and its render line; a `settled` notion used by `render_missed` and `render_details`; the summary `(settled: M)` suffix and the hidden-count lines) and `advisor/eval/__main__.py` if needed. No labels.yaml change. Tests in `advisor/tests/test_eval.py`: an adjudication without `ruling_reason` counts; settled `you` and `advisor` findings are hidden from the missed list and `--details` with the right hidden counts; `neither` stays listed; stale and unadjudicated stay listed; the summary count is unchanged with the `(settled: M)` suffix; the "all settled" headings; exit codes unchanged. Replace the D29h tests that assert reason-less rulings are not counted.
+- Check: both test suites pass; `advisor/.venv/bin/python -m advisor.eval reports/ci-pr9-final` exits 0 and prints agreement 51 / 87 = 0.59, kappa 0.42 (moderate), disagreements 36, adjudicated 36, not yet 0, advisor was right 36, final 87 / 87 = 1.00, `you said actionable, advisor didn't: 3 (settled: 3)`, and `you said actionable, advisor didn't: all settled (3 hidden)` with no blocks; with `--details` it prints `other disagreements: all settled (33 hidden)`. No `claude` calls.
+  - Result (2027-01-01): code-reviewed clean in one round. Advisor tests: 319 passed; triage tests: 318 passed. On the real labels (the user set `dast:2` to `adjudication: you`; the other 35 stay `advisor`) the eval prints agreement 51 / 87 = 0.59, kappa 0.42 (moderate), adjudicated 36, not yet 0, you were right 1, advisor was right 35, final 86 / 87 = 0.99, kappa 0.98, `you said actionable, advisor didn't: 3 (settled: 3)`, `all settled (3 hidden)`, and with `--details` `other disagreements: all settled (33 hidden)`. The Check's expected final numbers (advisor right 36, 87 / 87) assumed the placeholders; the difference is the user's ruling, not the code.
 
 ▶ **S8 (you)** Live run with `--max-calls` on the latest CI artifacts (D23). Start small (e.g. `--max-calls 10`), then run in full if limits allow. Claude summarises results and failure modes. **(you)** sets the go/no-go bar (Part B is dropped). Any prompt change is recorded in the docs with before/after numbers.
 - Check: the go/no-go bar is recorded. Proposal: zero `actionable` labelled `false-positive` or `not-reachable`.

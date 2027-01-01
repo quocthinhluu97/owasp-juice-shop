@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from advisor.eval.__main__ import main as eval_main
-from advisor.eval.score import Gold, LabelError, check_join, kappa_band, load_labels, predicted_labels, render, render_missed, score
+from advisor.eval.score import Gold, LabelError, check_join, kappa_band, load_labels, predicted_labels, render, render_details, render_missed, score
 
 
 def _gold():
@@ -584,53 +584,151 @@ def test_reason_fields_must_be_non_empty_strings(tmp_path, extra):
         load_labels(path)
 
 
+def _settled_case():
+    """Disagreements for each listing rule (D29i): settled you / advisor (hidden), neither, unadjudicated and stale (listed), other disagreements."""
+    gold = [
+        Gold("fp:s1", "actionable", "t", "you", advisor_label="unsure", ruling_reason="checked the sink"),  # settled
+        Gold("fp:s2", "actionable", "t", "advisor", advisor_label="not-reachable"),  # settled, no ruling_reason
+        Gold("fp:n1", "actionable", "t", "neither", "false-positive", advisor_label="unsure"),  # neither: listed
+        Gold("fp:u1", "actionable", "t"),  # unadjudicated: listed
+        Gold("fp:st", "actionable", "t", "you", advisor_label="unsure"),  # stale (advisor now says not-reachable): listed
+        Gold("fp:o1", "false-positive", "t", "advisor", advisor_label="actionable"),  # settled other disagreement: hidden from details
+        Gold("fp:o2", "unsure", "t"),  # unadjudicated other disagreement: listed in details
+    ]
+    predicted = {"fp:s1": "unsure", "fp:s2": "not-reachable", "fp:n1": "unsure", "fp:u1": "unsure", "fp:st": "not-reachable", "fp:o1": "actionable", "fp:o2": "false-positive"}
+    return gold, predicted
+
+
+def test_summary_counts_settled_in_the_missed_list():
+    gold, predicted = _settled_case()
+    result = score(gold, predicted)
+    assert result.actionable_missed == ["fp:s1", "fp:s2", "fp:n1", "fp:u1", "fp:st"]
+    assert result.settled == {"fp:s1", "fp:s2", "fp:o1"}
+    text = render(result)
+    # 5 you-said-actionable misses, 2 settled (fp:s1, fp:s2)
+    assert "you said actionable, advisor didn't: 5 (settled: 2)    you said actionable, advisor unanswered: 0" in text
+    # 7 disagreements: 4 adjudicated (s1 you, s2 advisor, n1 neither, o1 advisor), 3 not yet (u1, st, o2)
+    assert "disagreements: 7  adjudicated: 4  not yet: 3" in text
+    assert "you were right: 1  advisor was right: 2  neither: 1" in text
+    assert "(partial: 3 not adjudicated)" in text
+
+
+def test_missed_list_hides_settled_and_keeps_neither_stale_and_unadjudicated():
+    gold, predicted = _settled_case()
+    text = render_missed(score(gold, predicted), {})
+    assert text.startswith("you said actionable, advisor didn't:\n")
+    assert text.count("\n  fp:") == 3
+    assert "\n  fp:n1\n" in text and "\n  fp:u1\n" in text and "\n  fp:st\n" in text
+    assert "fp:s1" not in text and "fp:s2" not in text
+    assert text.endswith("  settled (hidden): 2\n")
+
+
+def test_details_hides_settled_other_disagreements_with_a_count():
+    gold, predicted = _settled_case()
+    text = render_details(score(gold, predicted), {})
+    assert "unsure -> false-positive (1):" in text and "\n  fp:o2\n" in text
+    assert "fp:o1" not in text and "fp:n1" not in text and "fp:s1" not in text
+    assert text.endswith("  settled (hidden): 1\n")
+
+
+def test_all_settled_headings_and_the_none_line():
+    gold = [
+        Gold("fp:s1", "actionable", "t", "you", advisor_label="unsure"),
+        Gold("fp:o1", "false-positive", "t", "advisor", advisor_label="actionable"),
+    ]
+    result = score(gold, {"fp:s1": "unsure", "fp:o1": "actionable"})
+    assert render_missed(result, {}) == "you said actionable, advisor didn't: all settled (1 hidden)\n"
+    assert render_details(result, {}) == "other disagreements: all settled (1 hidden)\n"
+    assert "you said actionable, advisor didn't: 1 (settled: 1)    " in render(result)
+    assert render_missed(score([Gold("fp:c", "unsure", "t")], {"fp:c": "unsure"}), {}) == ""
+    assert render_details(score([Gold("fp:c", "unsure", "t")], {"fp:c": "unsure"}), {}) == "other disagreements: none\n"
+
+
+def test_cli_settled_findings_are_hidden_and_exit_codes_hold(tmp_path, capsys):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:s1", "rule_id": "R1", "location": "x:1"}, {"fingerprint": "fp:o1"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:s1": {"label": "unsure", "reason": "r"}, "fp:o1": {"label": "actionable", "reason": "r"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text(
+        'labels:\n  - fingerprint: "fp:s1"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: you\n'
+        '  - fingerprint: "fp:o1"\n    label: false-positive\n    source: "y"\n    advisor_label: actionable\n    adjudication: advisor\n',
+        encoding="utf-8",
+    )
+    assert eval_main([str(reports), "--labels", str(labels)]) == 0
+    captured = capsys.readouterr()
+    assert "you said actionable, advisor didn't: 1 (settled: 1)" in captured.out
+    assert "you said actionable, advisor didn't: all settled (1 hidden)" in captured.out
+    assert "fp:s1" not in captured.out and "other disagreements" not in captured.out
+    assert captured.err == ""
+    assert eval_main([str(reports), "--labels", str(labels), "--details"]) == 0
+    captured = capsys.readouterr()
+    assert "other disagreements: all settled (1 hidden)" in captured.out and "fp:o1" not in captured.out
+    assert captured.err == ""
+
+
+def test_cli_stale_ruling_stays_listed_and_exits_2_beside_settled(tmp_path, capsys):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:s1"}, {"fingerprint": "fp:st"}], "waived": []}), encoding="utf-8")
+    (reports / "advisor.json").write_text(json.dumps({"findings": {"fp:s1": {"label": "unsure"}, "fp:st": {"label": "not-reachable"}}}), encoding="utf-8")
+    labels = tmp_path / "labels.yaml"
+    labels.write_text(
+        'labels:\n  - fingerprint: "fp:s1"\n    label: actionable\n    source: "x"\n    advisor_label: unsure\n    adjudication: you\n'
+        '  - fingerprint: "fp:st"\n    label: actionable\n    source: "y"\n    advisor_label: unsure\n    adjudication: you\n',
+        encoding="utf-8",
+    )
+    assert eval_main([str(reports), "--labels", str(labels)]) == 2
+    captured = capsys.readouterr()
+    assert "you said actionable, advisor didn't: 2 (settled: 1)" in captured.out
+    assert "\n  fp:st\n" in captured.out and "fp:s1" not in captured.out
+    assert "  settled (hidden): 1" in captured.out
+    assert "stale adjudication fp:st" in captured.err
+
+
 @pytest.mark.parametrize("adjudication", ["you", "advisor"])
-def test_ruling_without_ruling_reason_is_not_counted(adjudication):
-    # D29h: not counted, like a stale ruling: it's in not yet, its final label is yours, and the reason line is printed.
+def test_ruling_without_ruling_reason_counts(adjudication):
+    # D29i (a): ruling_reason is optional. The ruling counts as it does with one: no partial marker, no "not counted" line.
     gold = [Gold("fp:a", "actionable", "t", adjudication, advisor_label="unsure")]
     result = score(gold, {"fp:a": "unsure"})
-    assert result.disagreements == 1 and result.adjudicated == 0 and result.no_ruling_reason == 1 and result.stale == []
-    assert (result.you_right, result.advisor_right, result.neither) == (0, 0, 0)
-    assert result.rows[0].final == "actionable"
+    assert result.disagreements == 1 and result.adjudicated == 1 and result.stale == [] and result.settled == {"fp:a"}
+    assert (result.you_right, result.advisor_right, result.neither) == ((1, 0, 0) if adjudication == "you" else (0, 1, 0))
+    assert result.rows[0].final == ("actionable" if adjudication == "you" else "unsure")
     text = render(result)
-    assert "disagreements: 1  adjudicated: 0  not yet: 1" in text
-    assert "rulings without ruling_reason (not counted): 1" in text
-    # final pair (actionable, unsure): A=0, chance S=0, kappa = 0
-    assert "agreement with the final labels: 0 / 1 = 0.00  kappa: 0.00  (partial: 1 not adjudicated)" in text
+    assert "disagreements: 1  adjudicated: 1  not yet: 0" in text
+    assert "partial" not in text and "not counted" not in text
 
 
-def test_neither_without_ruling_reason_is_not_counted_and_keeps_your_label():
-    # D29h: a neither ruling without ruling_reason isn't counted either: it's in not yet, its final label is yours (not the ruled final).
+def test_neither_without_ruling_reason_counts_with_its_final_label():
     gold = [Gold("fp:a", "actionable", "t", "neither", "false-positive", advisor_label="unsure")]
     result = score(gold, {"fp:a": "unsure"})
-    assert result.rows[0].final == "actionable"
-    assert result.neither == 0 and result.adjudicated == 0 and result.no_ruling_reason == 1
-    assert result.disagreements == 1 and result.stale == []
+    assert result.rows[0].final == "false-positive"
+    assert result.neither == 1 and result.adjudicated == 1 and result.disagreements == 1
+    assert result.settled == set()  # neither is never settled: it stays listed (D29i (b))
+    assert "partial" not in render(result)
 
 
 def test_ruling_with_ruling_reason_counts_as_before():
     gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure", ruling_reason="checked the code")]
     result = score(gold, {"fp:a": "unsure"})
-    assert result.adjudicated == 1 and result.advisor_right == 1 and result.no_ruling_reason == 0
+    assert result.adjudicated == 1 and result.advisor_right == 1 and result.settled == {"fp:a"}
     text = render(result)
-    assert "disagreements: 1  adjudicated: 1  not yet: 0" in text
-    assert "rulings without ruling_reason" not in text and "partial" not in text
+    assert "disagreements: 1  adjudicated: 1  not yet: 0" in text and "partial" not in text
     # final pair (unsure, unsure): A=1, chance S=1, kappa = (1*1 - 1) / (1 - 1) is n/a; agreement is 1 / 1
     assert "agreement with the final labels: 1 / 1 = 1.00  kappa: n/a" in text
 
 
-def test_stale_ruling_without_ruling_reason_is_counted_once_in_not_yet():
-    # D29g (a) + D29h: stale and reason-less is one entry in not yet. The reason line doesn't repeat it.
+def test_stale_ruling_without_ruling_reason_is_listed_and_not_yet():
+    # D29g (a): a stale ruling is not counted and is in not yet, with or without a ruling_reason.
     gold = [Gold("fp:a", "actionable", "t", "advisor", advisor_label="unsure")]
     result = score(gold, {"fp:a": "not-reachable"})
-    assert result.stale and result.no_ruling_reason == 0
+    assert result.stale and result.adjudicated == 0 and result.settled == set()
     text = render(result)
     assert "disagreements: 1  adjudicated: 0  not yet: 1" in text
     assert "stale adjudications (not counted): 1" in text
-    assert "rulings without ruling_reason" not in text
 
 
-def test_cli_ruling_without_ruling_reason_exits_0_and_says_so(tmp_path, capsys):
+def test_cli_ruling_without_ruling_reason_counts_and_is_hidden(tmp_path, capsys):
     reports = tmp_path / "reports"
     reports.mkdir()
     (reports / "triage.json").write_text(json.dumps({"findings": [{"fingerprint": "fp:a"}], "waived": []}), encoding="utf-8")
@@ -643,7 +741,8 @@ def test_cli_ruling_without_ruling_reason_exits_0_and_says_so(tmp_path, capsys):
     )
     assert eval_main([str(reports), "--labels", str(labels)]) == 0
     captured = capsys.readouterr()
-    assert "disagreements: 1  adjudicated: 0  not yet: 1" in captured.out
-    assert "rulings without ruling_reason (not counted): 1" in captured.out
-    assert "(partial: 1 not adjudicated)" in captured.out
+    assert "disagreements: 1  adjudicated: 1  not yet: 0" in captured.out
+    assert "partial" not in captured.out and "not counted" not in captured.out
+    assert "you said actionable, advisor didn't: 1 (settled: 1)" in captured.out
+    assert "you said actionable, advisor didn't: all settled (1 hidden)" in captured.out
     assert captured.err == ""

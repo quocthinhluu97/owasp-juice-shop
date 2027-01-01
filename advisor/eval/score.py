@@ -47,7 +47,7 @@ class Gold:
     final: str | None = None  # D29d: required when adjudication is neither
     advisor_label: str | None = None  # D29f: the advisor's label at the time of the ruling; required with adjudication
     advisor_reason: str | None = None  # D29h: the advisor's reason for advisor_label (a snapshot, never compared with advisor.json)
-    ruling_reason: str | None = None  # D29h: your reason for the ruling; without it the ruling isn't counted
+    ruling_reason: str | None = None  # D29h/D29i: your reason for the ruling; optional, the ruling counts without it
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ class Result:
     you_right: int = 0
     advisor_right: int = 0
     neither: int = 0
-    no_ruling_reason: int = 0  # D29h: adjudicated, not stale, and without ruling_reason: not counted
+    settled: set[str] = field(default_factory=set)  # D29i: adjudicated you or advisor and not stale; hidden from the listings
     final_agreed: int = 0
     final_kappa: float | None = None
     adjudication_ignored: list[tuple[str, str]] = field(default_factory=list)  # (fingerprint, reason)
@@ -191,14 +191,14 @@ def kappa_band(kappa: float) -> str:
 
 
 def _counts(g: Gold, predicted: str) -> bool:
-    """A ruling counts (D29g (a), D29h) when it's an adjudication, not stale (the advisor's answer still equals advisor_label), and has a ruling_reason."""
-    return bool(g.adjudication) and predicted == g.advisor_label and bool(g.ruling_reason)
+    """A ruling counts (D29g (a), D29i (a)) when it's an adjudication and not stale (the advisor's answer still equals advisor_label). ruling_reason is optional."""
+    return bool(g.adjudication) and predicted == g.advisor_label
 
 
 def _final_label(g: Gold, predicted: str) -> str:
-    """The label that counts after adjudication (D29d, D29f, D29g, D29h): yours unless a counted ruling says otherwise.
+    """The label that counts after adjudication (D29d, D29f, D29g, D29i): yours unless a counted ruling says otherwise.
 
-    A stale ruling, or one without ruling_reason, doesn't count, so it's yours.
+    A stale ruling doesn't count, so it's yours.
     """
     if g.label == predicted or g.adjudication in (None, "you") or not _counts(g, predicted):
         return g.label
@@ -246,8 +246,8 @@ def score(
                 result.you_right += g.adjudication == "you"
                 result.advisor_right += g.adjudication == "advisor"
                 result.neither += g.adjudication == "neither"
-            elif g.adjudication and not stale:
-                result.no_ruling_reason += 1  # D29h: not counted, so it stays in not yet
+                if g.adjudication in ("you", "advisor"):
+                    result.settled.add(g.fingerprint)  # D29i (b): settled, hidden from the listings; neither stays listed
     all_findings = findings if findings is not None else gold_fps | set(predicted)
     result.findings = len(all_findings)
     unlabeled = all_findings - gold_fps
@@ -296,20 +296,36 @@ def _block(row: Row, where: dict[str, tuple[str, str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _settled_missed(result: Result) -> int:
+    """How many you-said-actionable, advisor-didn't findings are settled (D29i (c)): hidden from the list, counted in the summary."""
+    return sum(1 for fp in result.actionable_missed if fp in result.settled)
+
+
 def render_missed(result: Result, where: dict[str, tuple[str, str]]) -> str:
-    """Readable blocks for the you-said-actionable, advisor-didn't findings. where maps fingerprint -> (rule_id, location) from triage.json."""
+    """Readable blocks for the you-said-actionable, advisor-didn't findings. where maps fingerprint -> (rule_id, location) from triage.json.
+
+    Settled findings (D29i) are left out; the heading and a hidden count say so.
+    """
     if not result.actionable_missed:
         return ""
+    heading = "you said actionable, advisor didn't:"
+    hidden = _settled_missed(result)
+    if hidden == len(result.actionable_missed):
+        return f"{heading} all settled ({hidden} hidden)\n"
     missed = set(result.actionable_missed)
-    blocks = [_block(row, where) for row in result.rows if row.fingerprint in missed]
-    return "you said actionable, advisor didn't:\n" + "".join(blocks)
+    blocks = [_block(row, where) for row in result.rows if row.fingerprint in missed and row.fingerprint not in result.settled]
+    return f"{heading}\n" + "".join(blocks) + (f"  settled (hidden): {hidden}\n" if hidden else "")
 
 
 def render_details(result: Result, where: dict[str, tuple[str, str]]) -> str:
-    """Every disagreement except the actionable-missed ones (already listed), grouped by you -> advisor."""
+    """Every disagreement except the actionable-missed ones (already listed), grouped by you -> advisor. Settled ones are hidden (D29i)."""
     missed = set(result.actionable_missed)
-    rows = [r for r in result.rows if r.gold != r.predicted and r.fingerprint not in missed]
+    others = [r for r in result.rows if r.gold != r.predicted and r.fingerprint not in missed]
+    rows = [r for r in others if r.fingerprint not in result.settled]
+    hidden = len(others) - len(rows)
     if not rows:
+        if hidden:
+            return f"other disagreements: all settled ({hidden} hidden)\n"
         return "other disagreements: none\n"
     out = ["other disagreements (you != advisor), grouped by you -> advisor:"]
     for gold_label in LABELS:
@@ -318,6 +334,8 @@ def render_details(result: Result, where: dict[str, tuple[str, str]]) -> str:
             if group:
                 out.append(f"{gold_label} -> {pred} ({len(group)}):")
                 out += [_block(r, where) for r in group]
+    if hidden:
+        out.append(f"  settled (hidden): {hidden}")
     return "\n".join(out) + "\n"
 
 
@@ -328,10 +346,11 @@ def _fraction(num: int, den: int, value: float | None) -> str:
 def render(result: Result) -> str:
     kappa = "n/a" if result.kappa is None else f"{_round_kappa(result.kappa):.2f} ({kappa_band(result.kappa)})"
     agreement = result.agreed / result.scored if result.scored else None
+    settled = f" (settled: {_settled_missed(result)})" if _settled_missed(result) else ""
     lines = [
         f"findings: {result.findings}  compared: {result.scored}  unlabeled: {result.unlabeled}  unanswered (advisor): {len(result.unpredicted)}",
         f"agreement: {_fraction(result.agreed, result.scored, agreement)}    Cohen's kappa: {kappa}",
-        f"you said actionable, advisor didn't: {len(result.actionable_missed)}    "
+        f"you said actionable, advisor didn't: {len(result.actionable_missed)}{settled}    "
         f"you said actionable, advisor unanswered: {len(result.actionable_unpredicted)}",
         "",
         "confusion (rows: you, columns: advisor)",
@@ -365,8 +384,6 @@ def render(result: Result) -> str:
     ]
     if result.stale:
         lines.append(f"  stale adjudications (not counted): {len(result.stale)}")
-    if result.no_ruling_reason:
-        lines.append(f"  rulings without ruling_reason (not counted): {result.no_ruling_reason}")
     for reason in dict.fromkeys(r for _, r in result.adjudication_ignored):
         fps = [fp for fp, r in result.adjudication_ignored if r == reason]
         lines.append(f"adjudication ignored: {reason}:")
