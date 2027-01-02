@@ -88,10 +88,6 @@ waivers:
     reason: "Part of the deliberate JWT challenge chain: jsonwebtoken 0.1.0 (via express-jwt 0.1.3) and 0.4.0 are pinned upstream for the JWT forging challenges (docs/findings/trivy.md); bumping breaks them."
     owner: quocthinhluu97
     expires: 2027-01-16
-  - fingerprint: "vuln:CVE-2022-25881:http-cache-semantics:3.8.1"   # CVE-2022-25881 http-cache-semantics@3.8.1
-    reason: "Via cacheable-request <- got 8 <- download, used at startup to fetch configured image URLs; the ReDoS needs a hostile Cache-Control header from a server we chose."
-    owner: quocthinhluu97
-    expires: 2027-01-16
   - fingerprint: "vuln:CVE-2015-9235:jsonwebtoken:0.1.0"   # CVE-2015-9235 jsonwebtoken@0.1.0
     reason: "Part of the deliberate JWT challenge chain: jsonwebtoken 0.1.0 (via express-jwt 0.1.3) and 0.4.0 are pinned upstream for the JWT forging challenges (docs/findings/trivy.md); bumping breaks them."
     owner: quocthinhluu97
