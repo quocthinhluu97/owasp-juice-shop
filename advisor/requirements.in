@@ -1,5 +1,5 @@
 # Phase 10 D5: the advisor has its own dependencies; triage/requirements.txt stays stdlib + PyYAML.
 # Lock: pip-compile --generate-hashes advisor/requirements.in -o advisor/requirements.txt (pip-tools).
 pydantic==2.14.4
-PyYAML==6.0.4
+PyYAML==6.0.5
 pytest==9.2.0
