@@ -202,7 +202,7 @@ Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), 
 
 ## Phase 10: LLM advisor (Track A of the AIOps extension)
 
-Plan: [phase-10-llm-advisor.md](phase-10-llm-advisor.md) — re-approved 2026-12-19 (backend change); in progress: S0–S5, S7, S7a, S7b done; S7c done (D29f/D29g); S7d done (D29h); S7e done (D29i); S8 run done, go/no-go pending; next S6 adjudication (you)
+Plan: [phase-10-llm-advisor.md](phase-10-llm-advisor.md) — re-approved 2026-12-19 (backend change); complete: S0–S10 done; phase 10 complete, pending commit and merge
 
 Goal: an advisory Claude step gives each finding a verdict and a reason, and groups findings into root-cause clusters. It is scored against the user's own verdicts. It never gates; triage stays the only gate. Backend changed 2026-12-19: the advisor runs only on the user's machine via `claude -p` on the user's subscription (D19–D27). Part B (CI job) is dropped; the `advisor-tests` job stays (D18). Part A is local (S0–S10).
 

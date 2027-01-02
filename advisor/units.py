@@ -1,6 +1,6 @@
 """Load triage.json and build the units the advisor asks about (phase 10 D6, D11, D12).
 
-A unit is one question: a Semgrep, ZAP, Checkov or Gitleaks finding, or one Trivy package group
+A unit is one question: a Semgrep, ZAP, Checkov, Gitleaks or zizmor finding, or one Trivy package group
 (same package, version and sources; the CVEs share reachability). Triage's `findings` and `waived`
 lists both become units, so the eval (S7) can score labelled waived findings too.
 

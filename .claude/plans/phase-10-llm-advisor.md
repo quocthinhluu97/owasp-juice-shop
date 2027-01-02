@@ -1,6 +1,6 @@
 # Phase 10: LLM advisor (Track A of the AIOps extension)
 
-Status: **re-approved 2026-12-19 (backend change); in progress: S0–S5, S7, S7a, S7b done; S7c done (D29f/D29g); S7d done (D29h); S7e done (D29i); S8 run done, go/no-go pending; next S6 adjudication (you)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: **Part A complete (S1–S10 ✅), ready to commit and merge; Part B dropped (2026-12-19); re-approved 2026-12-19 (backend change)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
 
 D28/S7a Approved: 2026-12-31 (user)
 D29/S7b Approved: 2027-01-01 (user, without `adjudicated_against`)
@@ -188,9 +188,10 @@ These enforce the approved decisions above; they don't change them.
 - Check: tests, including injection strings.
 - Result (2027-01-01): code in `advisor/report.py`; tests in `test_report.py`. Code-review rounds 1–5 are recorded in the amendments above.
 
-☐ **S6 (you)** Eval set: Claude drafts `advisor/eval/labels.yaml` mapping each labelled finding (waivers + docs tables) to a D4 label, with its source. **(you)** reviews every label; this is judgement.
+✅ **S6 (you)** Eval set: Claude drafts `advisor/eval/labels.yaml` mapping each labelled finding (waivers + docs tables) to a D4 label, with its source. **(you)** reviews every label; this is judgement.
 - Check: each entry joins to a fingerprint in the triage output.
-- Status (2027-01-01): ☐. `labels.yaml` is still the Claude draft (87 labels, 24 marked borderline); not reviewed. Sources were rewritten on 2026-12-31 from "waivers.yaml entry N" to the waiver's finding comment (all 76 checked by fingerprint). Under D29 the review is done as adjudication of the 36 disagreements. S7c done: each adjudicated entry now carries `advisor_label`; all 36 are still the placeholder `adjudication: advisor`. S7d (D29h) adds `advisor_reason` and `ruling_reason`; a ruling counts only once it has a `ruling_reason`. Under D29i a reason is optional and any `you`/`advisor` adjudication is settled; the 36 placeholders count as settled until the user removes the undecided ones.
+- Status (2027-01-01): ✅ (see Result). Sources were rewritten on 2026-12-31 from "waivers.yaml entry N" to the waiver's finding comment (all 76 checked by fingerprint). The review is done as adjudication of the 36 disagreements under D29 (see Result).
+  - Result (2027-01-01): adjudicated by the user. `dast:2` → `you`; the other 35 → `advisor` (user: 'I agree with the advisor'). Final eval: adjudicated 36, not yet 0, you were right 1, advisor was right 35, final 86 / 87 = 0.99, kappa 0.98.
 
 ✅ **S7** Eval runner `python -m advisor.eval`: confusion matrix, per-label precision and recall, and the critical metric **"actionable missed"** (a human-`actionable` finding labelled anything else).
 - Check: tests on a toy set.
@@ -219,20 +220,30 @@ These enforce the approved decisions above; they don't change them.
 - Check: both test suites pass; `advisor/.venv/bin/python -m advisor.eval reports/ci-pr9-final` exits 0 and prints agreement 51 / 87 = 0.59, kappa 0.42 (moderate), disagreements 36, adjudicated 36, not yet 0, advisor was right 36, final 87 / 87 = 1.00, `you said actionable, advisor didn't: 3 (settled: 3)`, and `you said actionable, advisor didn't: all settled (3 hidden)` with no blocks; with `--details` it prints `other disagreements: all settled (33 hidden)`. No `claude` calls.
   - Result (2027-01-01): code-reviewed clean in one round. Advisor tests: 319 passed; triage tests: 318 passed. On the real labels (the user set `dast:2` to `adjudication: you`; the other 35 stay `advisor`) the eval prints agreement 51 / 87 = 0.59, kappa 0.42 (moderate), adjudicated 36, not yet 0, you were right 1, advisor was right 35, final 86 / 87 = 0.99, kappa 0.98, `you said actionable, advisor didn't: 3 (settled: 3)`, `all settled (3 hidden)`, and with `--details` `other disagreements: all settled (33 hidden)`. The Check's expected final numbers (advisor right 36, 87 / 87) assumed the placeholders; the difference is the user's ruling, not the code.
 
-▶ **S8 (you)** Live run with `--max-calls` on the latest CI artifacts (D23). Start small (e.g. `--max-calls 10`), then run in full if limits allow. Claude summarises results and failure modes. **(you)** sets the go/no-go bar (Part B is dropped). Any prompt change is recorded in the docs with before/after numbers.
+✅ **S8 (you)** Live run with `--max-calls` on the latest CI artifacts (D23). Start small (e.g. `--max-calls 10`), then run in full if limits allow. Claude summarises results and failure modes. **(you)** sets the go/no-go bar (Part B is dropped). Any prompt change is recorded in the docs with before/after numbers.
 - Check: the go/no-go bar is recorded. Proposal: zero `actionable` labelled `false-positive` or `not-reachable`.
-- Status (2027-01-01): ▶. Live run on `reports/ci-pr9-final` (2026-12-20): 111 units, 112 calls (incl. clustering), 0 failures, cluster status ok; tokens input 224 / output 55,215 / cache read 174,654 / cache creation 157,447.
+- Status (2027-01-01): ✅. Live run on `reports/ci-pr9-final` (2026-12-20): 111 units, 112 calls (incl. clustering), 0 failures, cluster status ok; tokens input 224 / output 55,215 / cache read 174,654 / cache creation 157,447.
 - Eval (draft labels, 2027-01-01): agreement 51 / 87 = 0.59, Cohen's kappa 0.42 (moderate); 3 findings you labelled actionable that the advisor didn't (ZAP 10098, 10110, 2).
-- Go/no-go bar pending (you), after S6 adjudication.
+- Go/no-go bar: accepted 2026-12-19; met and decided go on 2027-01-01 (see below).
+  - Go/no-go check (2027-01-01): bar (accepted 2026-12-19): zero human-`actionable` findings labelled `false-positive` or `not-reachable` by the advisor. Of the 4 findings labelled `actionable`, the advisor said actionable (dast:10063), deliberate-or-accepted (dast:10098, dast:10110) and unsure (dast:2): 0 false-positive, 0 not-reachable. The bar is met. Decision: **go** (user, 2027-01-01).
 - First live run (2026-12-20, `--max-calls 10`): 9 units labelled, 0 failed (102 not attempted); clustering ok; `stopped_by` `max_calls`.
   - Observations: the Gitleaks seed-data units were labelled `deliberate-or-accepted` with sound reasons.
-  - Both CKV_DOCKER_2 units were labelled `actionable`, which disagrees with the gating policy's report-only treatment (`gating-policy.md` rule 5). This is expected: the advisor never sees the policy (D11, label leakage), and the disagreement is in the safe direction.
+  - Both CKV_DOCKER_2 units were labelled `actionable`, which disagrees with the gating policy's report-only treatment (`gating-policy.md` rule 5). This is expected: the advisor sees only a one-paragraph summary of the gate's categories (system prompt rule 4 in `advisor/prompt.py`) and triage's reachability hints (e.g. "build stage only (via …)"). It never sees `gating-policy.md` itself, its report-only exceptions (e.g. CKV_DOCKER_2), `triage/waivers.yaml` or the waiver reasons, `docs/findings/`, or the `rules.tsv` reason column (D11). The prompt is not changed, so the S8 numbers stand. The disagreement is in the safe direction.
 
-☐ **S9** Docs: `docs/findings/llm-advisor.md` (design, eval numbers, where it was wrong, cost per run, injection tests); `.claude/rules/advisor.md`; update `layout.md`, `phases.md` (phase 10), the `CLAUDE.md` rule table, and the roadmap.
+✅ **S9** Docs: `docs/findings/llm-advisor.md` (design, eval numbers, where it was wrong, cost per run, injection tests); `.claude/rules/advisor.md`; update `layout.md`, `phases.md` (phase 10), the `CLAUDE.md` rule table, and the roadmap.
 - Check: `docs/findings/llm-advisor.md` exists with eval numbers, cost per run and injection-test results; `CLAUDE.md` rule table lists `advisor.md`; `layout.md` shows `advisor/`; `phases.md` has phase 10; roadmap updated.
+- Result (2027-01-02): `docs/findings/llm-advisor.md` and `.claude/rules/advisor.md` added; `CLAUDE.md`, `layout.md` and `phases.md` updated; the `advisor/units.py` docstring includes zizmor.
 
-☐ **S10** code-reviewer on Part A; fixes via implementer; PR; merge.
+✅ **S10** code-reviewer on Part A; fixes via implementer; PR; merge.
 - Check: code-reviewer comes back clean (or the user accepts what is left); triage pytest and advisor pytest both pass; CI green on the PR with triage unchanged.
+- Result (2027-01-02, full-branch review of `main...HEAD` plus S9): the code is ready to merge. Advisor tests: 319 passed; triage tests: 318 passed. actionlint, zizmor, ruff and docker were not available, so those checks were not run. The review found six docs/rule issues. The user approved fixing them on 2027-01-02:
+  1. The gating-policy claim in S8 above, in `advisor.md`, `llm-advisor.md` and this plan.
+  2. `advisor.md` said the advisor never reads triage output.
+  3. Status drift: this plan's S6 and S9 text, and the `llm-advisor.md` "Open:" item, which becomes an optional follow-up.
+  4. Stale cross-references: `layout.md` (the `advisor-tests` job), `ci-workflows.md` and `local-scanning.md` (Dependabot covers `advisor/requirements.txt`), the `CLAUDE.md` overview, and `phases.md` item 10.
+  5. Nits: the unused `advisor/.cache/` line in `.gitignore`; the Titles bullet wording; the Trivy field list in `advisor.md` is missing parents and reachability hints; `advisor/spike/canary.sh` `--setting-sources` default set to `""` (D21).
+  6. New `advisor/tests/conftest.py`: an autouse guard that fails any test that reaches the real `subprocess.run` in `advisor.llm`.
+  Fixes applied and re-reviewed (2027-01-02): the six fixes above were applied, then the final re-review found the code clean and the fixes accurate. Its three remaining text items were then fixed: CLAUDE.md said "five scanners" and now says six; advisor.md:12 wording, which now also names the app/ source lines context.py reads; a missing comma in local-scanning.md:77. Tests: advisor 319 passed, triage 318 passed. Eval unchanged: 51 / 87, final 86 / 87. actionlint, zizmor, ruff and docker were not run.
 
 ### Part B: CI
 
@@ -240,6 +251,6 @@ Part B (CI) dropped 2026-12-19: the advisor needs the user's subscription.
 
 ## Open questions
 
-- **(you)** Go/no-go bar (S8): accepted 2026-12-19: zero human-`actionable` findings labelled `false-positive` or `not-reachable` by the advisor.
+- **(you)** Go/no-go bar (S8): accepted 2026-12-19: zero human-`actionable` findings labelled `false-positive` or `not-reachable` by the advisor. Met; decision go (2027-01-01).
 - Haiku / Sonnet comparison is out of scope (user chose Opus 5.5); could be a later experiment.
 - Track B (runtime observability + anomaly detection) is a separate future phase.

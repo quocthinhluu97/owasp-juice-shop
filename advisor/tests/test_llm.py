@@ -419,7 +419,7 @@ def test_the_tokens_note_says_where_the_counts_come_from():
     assert TOKENS_NOTE == "main loop only, from claude -p result usage"
 
 
-def test_real_subprocess_gets_the_argument_list_the_allowlist_env_and_a_temp_cwd(tmp_path, monkeypatch):
+def test_real_subprocess_gets_the_argument_list_the_allowlist_env_and_a_temp_cwd(tmp_path, monkeypatch, real_subprocess):
     for name in llm.REFUSED_VARS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-real")  # set in the parent, must not reach the child

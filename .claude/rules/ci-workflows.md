@@ -6,7 +6,7 @@ paths:
 # CI workflows
 
 - Use bash in `run:` steps.
-- Pin container images by digest. Don't use `latest` in the workflow. Dependabot covers actions, `app/Dockerfile` and `triage/requirements.txt`; scanner images and the ZAP add-on are bumped by hand (`local-scanning.md`).
+- Pin container images by digest. Don't use `latest` in the workflow. Dependabot covers actions, `app/Dockerfile`, `triage/requirements.txt` and `advisor/requirements.txt`; scanner images and the ZAP add-on are bumped by hand (`local-scanning.md`).
 - Most scanners exit non-zero when they find something. Let the scan steps finish (`continue-on-error` or `--exit-code 0`) so that the triage step makes the pass/fail decision, and nothing else.
 
 ## Pipeline hardening (final phase)

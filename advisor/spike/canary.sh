@@ -3,11 +3,11 @@
 # claude -p when the call uses the D21 environment and flags? PASS when the marker is absent from the
 # whole stream output. Makes one small call on your Claude subscription.
 # Run from the repo root: bash advisor/spike/canary.sh [SETTING_SOURCES]
-# SETTING_SOURCES defaults to local. Pass "" (bash advisor/spike/canary.sh "") if spike 3a was accepted and is the form you pick.
+# SETTING_SOURCES defaults to "" (D21, the form chosen after spike 3a). Pass local to test the other form.
 # Exit: 0 PASS, 1 FAIL (marker leaked), 2 inconclusive or error.
 set -euo pipefail
 
-SOURCES="${1-local}"
+SOURCES="${1-}"
 RULES_DIR="$HOME/.claude/rules"
 RULE="$RULES_DIR/zz-advisor-canary.md"
 CREATED_RULES_DIR=0

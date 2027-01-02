@@ -9,3 +9,4 @@
 7. **Triage script** gates the build (see `gating-policy.md` and `triage-script.md`).
 8. **Fix a few findings** (see `fixing-findings.md`).
 9. **Lock down the pipeline** (see `ci-workflows.md`). zizmor audits the workflows offline in CI (S5, D7/D8); triage gates five of its audits as rule 7 (S6, D10).
+10. **LLM advisor (advisory, never gates).** `advisor/` sends each finding, and each Trivy package group, to `claude -p` on the user's Claude subscription (never the paid API) for a verdict and a short reason, then groups findings by root cause. Triage stays the only gate. The advisor is scored against the user's own labels (agreement and Cohen's kappa, `advisor/eval/`). It never runs in CI; CI runs only the offline tests. Part B (a CI job that calls the model) was dropped: a CI runner can't use the subscription. Rules: `advisor.md`; results and decisions: `docs/findings/llm-advisor.md`, `.claude/plans/phase-10-llm-advisor.md`.
