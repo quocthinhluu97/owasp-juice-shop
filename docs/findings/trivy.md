@@ -419,7 +419,7 @@ A ZAP waiver (`dast:10028`) was also flagged stale. It is not a Trivy finding an
 
 ## CVE fixes, January 2027 (blocks PR #20)
 
-**What happened.** Phase 10's PR #20 (`llm-advisor`) failed triage on CI run 53236742525 (2027-01-02): exit 1, 8 blocking rows. Seven are gating rule 3 and one is gating rule 2. The phase 10 change doesn't touch any of these packages. The 8 findings were not in `main`'s last green run (2026-12-14): the advisory data (Trivy DB and the CISA KEV feed) changed since, not the code. The fixes went on branch `fix-cves-2027-01`, off `main`, and will be merged before PR #20 is re-run. Each fix has its own commit, so each can be reverted alone.
+**What happened.** Phase 10's PR #20 (`llm-advisor`) failed triage on CI run 53236742525 (2027-01-02): exit 1, 8 blocking rows. Seven are gating rule 3 and one is gating rule 2. The phase 10 change doesn't touch any of these packages. The 8 findings were not in `main`'s last green run (2026-12-14): the advisory data changed since, not the code: the lockfiles didn't change, so the Trivy DB most likely gained these rows. vite's CVE was already in KEV on 2026-12-11, and triage flags KEV only on CVEs Trivy reports. The fixes went on branch `fix-cves-2027-01`, off `main`, and will be merged before PR #20 is re-run. Each fix has its own commit, so each can be reverted alone.
 
 | Fix | Rows | Package (before) | CVEs | Gate | Commit | Decision |
 |---|---:|---|---|---|---|---|

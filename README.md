@@ -4,11 +4,13 @@
 
 ## What this is
 
-A learning project, written for my future self. [OWASP Juice Shop](app/VENDORED.md) v20.2.0 is vendored into `app/`, and `app/VENDORED.md` lists every local change. Six scanners run in GitHub Actions: Gitleaks, Trivy, Semgrep, Checkov, the ZAP baseline and zizmor. A Python triage script combines their output and decides pass or fail. The last phase hardened the pipeline itself.
+A learning project, written for my future self. [OWASP Juice Shop](app/VENDORED.md) v20.2.0 is vendored into `app/`, and `app/VENDORED.md` lists every local change. Six scanners run in GitHub Actions: Gitleaks, Trivy, Semgrep, Checkov, the ZAP baseline and zizmor. A Python triage script combines their output and decides pass or fail. Phase 9 hardened the pipeline itself. Phase 10 adds an LLM advisor that gives each finding an advisory verdict. It never gates, and triage is still the only gate. [llm-advisor.md](docs/findings/llm-advisor.md)
 
 Every fact here comes from a file in this repo or from git. The scanner output in `reports/` is data, and it was not used as a source.
 
 Dates: 2026-10-02 to 2026-12-13. 85 commits and 13 merged PRs before this README (#1 to #14; #10 was closed, not merged). The full roadmap is in [roadmap.md](.claude/plans/roadmap.md).
+
+Updated 2027-01-02 for phase 10 (through PR #22 and PR #20).
 
 ```mermaid
 flowchart LR
@@ -18,6 +20,7 @@ flowchart LR
   semgrep["semgrep: app/"]
   checkov["checkov: Dockerfile and workflows"]
   zizmor["zizmor: workflows"]
+  advisor["advisor-tests: offline, never gates"]
   gitleaks --> triage["triage: the gate"]
   trivy --> triage
   zap --> triage
@@ -29,7 +32,7 @@ flowchart LR
   zizmor -.->|SARIF| cs
 ```
 
-Gitleaks, Semgrep, Checkov and zizmor have no `needs:`, so they start with the build. Trivy and ZAP wait for the image. Triage needs all six scans. Code scanning needs Semgrep, Checkov and zizmor. Source: [security.yml](.github/workflows/security.yml).
+Gitleaks, Semgrep, Checkov and zizmor have no `needs:`, so they start with the build. Trivy and ZAP wait for the image. Triage needs all six scans. Code scanning needs Semgrep, Checkov and zizmor. `advisor-tests` has no `needs:` either, so it starts at once. Triage doesn't need it, so it never gates. Source: [security.yml](.github/workflows/security.yml).
 
 ### Why three scanners also go to code scanning
 
@@ -68,6 +71,7 @@ All six still reach triage, so nothing is lost. The upload was optional (D13 in 
 - **Tool-level ignores bypass a gate that requires reasons.** zizmor's own ignore comments and config would skip rule 7 with no reason, owner or expiry. Only `triage/waivers.yaml` may hold an exception. [pipeline-hardening.md](docs/findings/pipeline-hardening.md)
 - **Dependabot treats each `FROM` on its own.** It moved the installer stage to Node 26 and left the runtime on Node 24, and it never proposes a runtime major, because that is a different image name. [pipeline-hardening.md](docs/findings/pipeline-hardening.md)
 - **Reading the output finds what rules don't.** A stack trace on a 403 page leaked server paths. Rule 90022 passed, and no rule reported the leak. [zap.md](docs/findings/zap.md)
+- **AI can help group and categorize findings, and so reduce human effort.** Grouping 275 findings into 111 units is plain code: one unit per finding, except Trivy, where one package group is one unit (55 groups hold 219 findings). The model gives each unit a label and a reason, and groups the findings into 21 root-cause clusters. On the first pass the advisor matched 51 of my 87 labels (kappa 0.42). I did not time the work, so this is not a time-saved number. [llm-advisor.md](docs/findings/llm-advisor.md)
 
 ## Mistakes and how they were caught
 
@@ -171,6 +175,19 @@ I list them all. None of them leaked a secret. The token exposure reached only o
 - Headline: 30 `uses:` pinned to commit SHAs, `persist-credentials: false` on all 9 checkouts, Dependabot on 3 ecosystems, Checkov GitHub Actions 324 passed and 0 failed.
 - Surprise: zizmor rated the token exposure Low (`artipacked`), and research found it, not a scanner. [pipeline-hardening.md](docs/findings/pipeline-hardening.md), [phase-9-lockdown.md](.claude/plans/phase-9-lockdown.md)
 
+### Interlude: January 2027 CVEs
+
+- PR #20's triage failed on 8 rows (exit 1). The cause was advisory data, not code: the lockfiles didn't change, so the Trivy DB most likely gained these rows after `main`'s last green run (2026-12-14). vite's CVE was already in KEV on 2026-12-11; triage flags KEV only on CVEs Trivy reports.
+- vite was the first rule 2 (KEV) block in any triage report I kept locally (6 earlier reports). It is build tooling, but the CI runner holds the job's token, so it still counts as a supply-chain risk.
+- Five fixes, one commit each (vite, ws, js-yaml, parse5, http-cache-semantics), merged as PR #21 (`0799e24`), where triage passed (run 53240838995). The docs followed in PR #22 (`3c9ff2a`).
+- Lesson: a parent that pins a version exactly can't be fixed by an in-range update, and a waiver matches only the version it names. [trivy.md](docs/findings/trivy.md), [cve-fixes-2027-01.md](.claude/plans/cve-fixes-2027-01.md)
+
+### Phase 10: LLM advisor
+
+- `advisor/` sends each finding, and each Trivy package group, to `claude -p` on my Claude subscription, never the paid API. It gives each one a verdict and a short reason, then groups the findings by root cause. It never gates.
+- Headline: 111 units, 112 calls, 0 failures and 21 clusters in the run on the 2026-12-20 reports. Agreement with my labels: 51 of 87 on the first pass (kappa 0.42), then 86 of 87 after my rulings (kappa 0.98). The second figure is close to 1 by construction, because 35 of the 36 rulings took the advisor's label.
+- Surprise: I was surprised by how much AI changed my mind on labeling findings. Of the 36 first-pass disagreements, I ruled for the advisor on 35 and for my own label on 1 (`dast:2`). [llm-advisor.md](docs/findings/llm-advisor.md), [phase-10-llm-advisor.md](.claude/plans/phase-10-llm-advisor.md)
+
 ## The gate
 
 Rules are in [gating-policy.md](.claude/rules/gating-policy.md). Each blocking finding names its rule number in the report.
@@ -183,7 +200,7 @@ Rules are in [gating-policy.md](.claude/rules/gating-policy.md). Each blocking f
 6. ZAP FAIL rules: 10038, 10028 and 10115.
 7. zizmor findings in five audits, at any severity: `unpinned-uses`, `artipacked`, `template-injection`, `dangerous-triggers` and `excessive-permissions`.
 
-Waivers are in [waivers.yaml](triage/waivers.yaml). Each needs a reason, an owner and an expiry. There are 76 waivers, and all 76 expire on 2027-01-16.
+Waivers are in [waivers.yaml](triage/waivers.yaml). Each needs a reason, an owner and an expiry. There are 75 waivers, and all 75 expire on 2027-01-16. The advisor never gates: its verdicts don't change triage's decision. [llm-advisor.md](docs/findings/llm-advisor.md)
 
 ## What review caught
 
@@ -194,6 +211,9 @@ Every phase went through the agent pipeline: researcher, plan-writer, human revi
 - **Phase 9, S7:** the SARIF guards did not stop the upload. The fix was step `outcome` conditions. [phase-9-lockdown.md](.claude/plans/phase-9-lockdown.md)
 - **Phase 9 research:** the token exposure through `$RUNNER_TEMP`. [pipeline-hardening.md](docs/findings/pipeline-hardening.md)
 - **Phase 4, confirmed in phase 8 (D8):** upstream's own "correct" answer in `codefixes/` would break search. [semgrep.md](docs/findings/semgrep.md)
+- **Phase 10, S10:** the docs said the advisor never sees the gating policy. It sees a one-paragraph summary of the gate's categories and triage's reachability hints. It never sees the policy file itself. [phase-10-llm-advisor.md](.claude/plans/phase-10-llm-advisor.md)
+- **Phase 10, S7c:** stale adjudications (ones the advisor's newer answer no longer matched) were counted in the final numbers. D29g stopped that. [phase-10-llm-advisor.md](.claude/plans/phase-10-llm-advisor.md)
+- **README update, review round 1:** this update's first draft said the CVE fixes merged as PR #22; git shows PR #21 (`0799e24`) merged the fixes and PR #22 (`3c9ff2a`) only the docs. It also caught a claim that the CISA KEV feed moved: vite's CVE was in KEV on 2026-12-11, before `main`'s last green run, so the Trivy DB most likely changed, not the code. [readme-phase-10.md](.claude/plans/readme-phase-10.md)
 
 ## Open items and known limits
 
@@ -202,7 +222,9 @@ Every phase went through the agent pipeline: researcher, plan-writer, human revi
 - **OIDC publish skipped** (phase 9 D14). There is no publish step. [pipeline-hardening.md](docs/findings/pipeline-hardening.md)
 - **Rule limits.** CKV_DOCKER_3 is file-wide, CKV_DOCKER_8 misses `USER 0`, CKV_DOCKER_7 accepts mutable tags, and CKV_GHA_2 covers 17 fixed patterns. [gating-policy.md](.claude/rules/gating-policy.md), [checkov.md](docs/findings/checkov.md)
 - **Node majors are bumped by hand** (phase 9 D20). [pipeline-hardening.md](docs/findings/pipeline-hardening.md)
-- **Waivers expire on 2027-01-16.** All 76 are re-judged then, or they block again.
+- **Waivers expire on 2027-01-16.** All 75 are re-judged then, or they block again.
+- **No advisor CI job.** Part B was dropped, because a CI runner can't use the subscription. The advisor runs by hand, and CI runs only its offline tests. [llm-advisor.md](docs/findings/llm-advisor.md)
+- **http-cache-semantics 4.3.0 is tested at the library API level only.** The default config never calls `downloadToFile`, so the real fetch path never ran locally. The CI run is the only end-to-end check. [trivy.md](docs/findings/trivy.md)
 
 ## How to run
 
@@ -210,6 +232,8 @@ Every phase went through the agent pipeline: researcher, plan-writer, human revi
 - The pipeline: [security.yml](.github/workflows/security.yml).
 - The gate: [triage.py](triage/triage.py). Exit 0 passes, 1 fails the gate and 2 is a script error.
 - A red build names the rule number for each blocking finding. Read that rule in [gating-policy.md](.claude/rules/gating-policy.md), then fix the finding or add a waiver with a real reason. Don't suppress it in the scanner config.
+- The advisor, dry run (no model call): `advisor/.venv/bin/python -m advisor REPORT_DIR --dry-run`. A live run spends the subscription, so I run it by hand, with `--max-calls N`.
+- The advisor's eval against my labels: `advisor/.venv/bin/python -m advisor.eval REPORT_DIR`. Rules: [advisor.md](.claude/rules/advisor.md).
 
 ## Layout
 
@@ -217,6 +241,7 @@ Every phase went through the agent pipeline: researcher, plan-writer, human revi
 app/                  Juice Shop v20.2.0 and its Dockerfile
 .github/workflows/    security.yml (no deploy.yml: OIDC was skipped)
 triage/               the gate: parsers, policy, waivers and tests
+advisor/              LLM advisor (phase 10): advisory, never gates
 docs/findings/        one note per scanner
 .claude/              rules, agents and plans
 ```

@@ -1,6 +1,6 @@
 # Phase 10: LLM advisor (Track A of the AIOps extension)
 
-Status: **Part A complete (S1–S10 ✅), ready to commit and merge; Part B dropped (2026-12-19); re-approved 2026-12-19 (backend change)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
+Status: **Complete (S1–S10 ✅); merged as PR #20 (head `14bc7f4`; CI run `53243500094` green, triage passed); merge commit on main `3323cf1`; Part B dropped (2026-12-19); re-approved 2026-12-19 (backend change)** · Approved: 2026-12-19 (superseded by the backend change) · Re-approved: 2026-12-19 (backend change) · Pipeline: `.claude/rules/feature-pipeline.md`
 
 D28/S7a Approved: 2026-12-31 (user)
 D29/S7b Approved: 2027-01-01 (user, without `adjudicated_against`)

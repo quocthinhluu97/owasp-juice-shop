@@ -17,7 +17,7 @@ Status: ✅ done · ▶ in progress · ☐ not started
 | 7 | Triage script: one pass/fail decision | ✅ |
 | 8 | Fix a few findings | ✅ |
 | 9 | Lock down the pipeline | ✅ |
-| 10 | LLM advisor: advisory verdicts and clusters (`claude -p`, local only) | ▶ |
+| 10 | LLM advisor: advisory verdicts and clusters (`claude -p`, local only) | ✅ |
 
 ---
 
@@ -194,7 +194,7 @@ Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 
 Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), ✅ done 2026-12-12 (PR #9)
 
-Interlude (blocks PR #20, phase 10): [CVE fixes, January 2027](cve-fixes-2027-01.md), ▶ in progress: S1-S7 done, PR #21 green (run 53240838995); S8 review
+Interlude (blocks PR #20, phase 10): [CVE fixes, January 2027](cve-fixes-2027-01.md), ✅ merged as PR #21 (fixes, `0799e24`) and PR #22 (docs, `3c9ff2a`)
 
 **Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 is done: CI run 49105142082 success, PR #10 closed.
 
@@ -204,9 +204,11 @@ Interlude (blocks PR #20, phase 10): [CVE fixes, January 2027](cve-fixes-2027-01
 
 ## Phase 10: LLM advisor (Track A of the AIOps extension)
 
-Plan: [phase-10-llm-advisor.md](phase-10-llm-advisor.md) — re-approved 2026-12-19 (backend change); complete: S0–S10 done; phase 10 complete, pending commit and merge
+Plan: [phase-10-llm-advisor.md](phase-10-llm-advisor.md) — re-approved 2026-12-19 (backend change); complete: S0–S10 done; ✅ merged as PR #20
 
 Goal: an advisory Claude step gives each finding a verdict and a reason, and groups findings into root-cause clusters. It is scored against the user's own verdicts. It never gates; triage stays the only gate. Backend changed 2026-12-19: the advisor runs only on the user's machine via `claude -p` on the user's subscription (D19–D27). Part B (CI job) is dropped; the `advisor-tests` job stays (D18). Part A is local (S0–S10).
+
+Docs follow-up: [readme-phase-10.md](readme-phase-10.md) — ▶ approved 2027-01-02 (user); S1–S2 ✅; S3 review fixes in progress. Updates `README.md` for phase 10 and the status lines of phase 10 and the CVE interlude.
 
 ---
 
