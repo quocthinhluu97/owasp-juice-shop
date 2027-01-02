@@ -391,7 +391,7 @@ the latest local Semgrep/Checkov: **Gate PASSED, 0 blocking**. zod 4.4.3 is now
 
 **Partial mitigation for CVE-2026-137200.** Commit f5a45f2 adds an `error` handler to each upgrade socket in `app/lib/startup/registerWebsocketEvents.ts`. Without it, an upgrade request to a non-Engine.IO path followed by an early disconnect crashes the process with an unhandled ECONNRESET (GHSA-v775-f652-7rv6). The finding stays in the report, because the real fix is still engine.io 6.6.12+ with socket.io 4, so the waiver stays. See `app/VENDORED.md`.
 
-**Cooldown risk (plan D7).** As in phase 8, these releases were adopted without a waiting period. Age at adoption (2026-12-12):
+**Cooldown risk (trivy-drift-2026-12 D7).** As in phase 8, these releases were adopted without a waiting period. Age at adoption (2026-12-12):
 
 - ws 7.5.15 and 8.23.2: released 2026-12-09, 3 days old.
 - Both base images (`node:24.24.0-trixie` and `distroless/nodejs24-debian13:nonroot`): released 2026-12-09, 3 days old.
@@ -416,3 +416,126 @@ A ZAP waiver (`dast:10028`) was also flagged stale. It is not a Trivy finding an
   WebSocket path (code-reviewer finding 1): a WebSocket upgrade to `/socket.io/?EIO=4&transport=websocket` returned `HTTP/1.1 101 Switching Protocols` on the rebuilt image, so engine.io 4.1.2 accepts the overridden ws 7.5.15 with the new upgrade listener in place.
 
 **Lesson.** A DB update can turn an unrelated PR red: run #21 failed on code that hadn't changed since main's last green run. A scan is a snapshot of the code and the advisory data, so an old green run says nothing about the next one. Phase 9's Dependabot will keep the base images current, but npm CVE fixes still need this manual loop: update in range, add an override only where a parent pins a range, rebuild, rescan.
+
+## CVE fixes, January 2027 (blocks PR #20)
+
+**What happened.** Phase 10's PR #20 (`llm-advisor`) failed triage on CI run 53236742525 (2027-01-02): exit 1, 8 blocking rows. Seven are gating rule 3 and one is gating rule 2. The phase 10 change doesn't touch any of these packages. The 8 findings were not in `main`'s last green run (2026-12-14): the advisory data (Trivy DB and the CISA KEV feed) changed since, not the code. The fixes went on branch `fix-cves-2027-01`, off `main`, and will be merged before PR #20 is re-run. Each fix has its own commit, so each can be reverted alone.
+
+| Fix | Rows | Package (before) | CVEs | Gate | Commit | Decision |
+|---|---:|---|---|---|---|---|
+| vite | 1 | vite 8.1.5 (frontend, build stage) | CVE-2026-140097 (Critical, KEV) | rule 2 | 1acc8d1 | global override to 8.1.7 (D3) |
+| ws | 4 | ws 7.5.15 and 8.23.2 | CVE-2026-162250, CVE-2026-162251 (High) | rule 3 | 16ace7f | override values moved, same majors (D4) |
+| js-yaml | 1 | js-yaml 3.15.2 (root, direct) | CVE-2026-162278 (High) | rule 3 | 3fbde05 | exact 3.15.3, range floor `^3.15.3` (D2) |
+| parse5 | 1 | parse5 8.0.1 (frontend) | CVE-2026-133245 (High) | rule 3 | 8fe90e4 | in-range update to 8.1.1 (D5) |
+| http-cache-semantics | 1 | http-cache-semantics 3.8.1 (via cacheable-request 2.1.4) | CVE-2026-93750 (High) | rule 3 | 9b3c94f | scoped override to 4.3.0 across the major (D1) |
+
+**Proof (whole branch).**
+
+- Before: CI run 53236742525 (PR #20, 2027-01-02), triage exit 1, 8 blocking rows. Output: `reports/ci-pr20/triage.json` (gitignored).
+- After: run 53240838995 (PR #21, head `9b3c94f` on `fix-cves-2027-01`, 2027-01-02): every job succeeded and triage passed (exit 0), so 0 blocking rows: the 8 rows above are gone and nothing new blocks.
+- Local S6 checks on the branch head, 2027-01-02: listed under the http-cache-semantics subsection below, with what ran locally, what ran in CI, and what wasn't run.
+
+### vite 8.1.5 → 8.1.7: rule 2, KEV (2027-01-02)
+
+**Finding.** CVE-2026-140097 (GHSA-p4f5-76q4-ffq7), Critical: a dev-server RCE when the dev server is exposed. It's in CISA KEV (added 2026-12-11), so it's being exploited now. Trivy's path is `@angular/build@22.1.3` and `vitest@4.1.10`, so it's build stage only. Rule 2 gates KEV at any severity and in any scope (D19), so the D7 build-tool exception doesn't apply. This is the first rule 2 block in any triage report kept locally (6 earlier reports, 2026-10-18 to 2026-12-12); `gating-policy.md` notes 0 KEV hits in phases 3-6.
+
+**Why it mattered.** The dev server isn't in the image. But build tooling runs on the CI runner, where the job holds its token, so a KEV CVE there is a supply-chain risk. That's the reason rule 2 covers build tooling.
+
+**Fix.** A global npm override in `app/frontend/package.json`: `"vite": "8.1.7"` (D3). `@angular/build` 22.1.x pins vite 8.1.5 exactly, so a scoped override under `@angular/build` would add a nested copy and leave 8.1.5 at the top for `vitest`. That's the phase 8 F2d pattern. 8.1.7 stays in the 8.1 minor. `@angular/build` 22.1.9 still pins vite 8.1.5, and 22.2+ breaks the `stats.json` SBOM step (`app/VENDORED.md`, "Added: lockfiles"), so moving `@angular/build` wasn't an option.
+
+Lockfile diff (`app/frontend/package-lock.json`, `main` → branch): `node_modules/vite` 8.1.5 → 8.1.7; nested `rolldown` 1.1.5 → 1.1.8 and its 15 `@rolldown/binding-*` entries, also 1.1.5 → 1.1.8; and one new nested `vite/node_modules/@napi-rs/wasm-runtime` 1.1.6. The last one isn't in the commit message, which says "nothing else". There is still one vite copy in the lockfile.
+
+**Release age.** vite 8.1.7: released 2026-11-09 (npm registry `time` field, fetched 2027-01-02). 54 days old at adoption (2027-01-02).
+
+**Proof.** Before: run 53236742525, rule 2 row (`CVE-2026-140097`, `vite@8.1.5`, in KEV, build stage only). After: run 53240838995, triage passed (see above).
+
+### ws 7.5.15 and 8.23.2 → 7.5.16 and 8.23.4: rule 3 (2027-01-02)
+
+**Finding.** CVE-2026-162250 (GHSA-8862-65x6-997w) and CVE-2026-162251 (GHSA-25qv-j4h4-x525), High, both DoS in `ws`. The before run has 4 rows: two CVEs on two copies. The 7.x copy sits under `engine.io` and `engine.io-client`, and the 8.x copy at the root (under `ethers`) and in the frontend (under `@ethersproject/providers`). The copies are in both lockfiles. The WebSocket path is the one that matters: engine.io takes upgrades before login.
+
+**Fix.** The existing overrides moved (D4). The parents pin `ws` exactly or with `~7.4.2`, so an in-range update can't reach the fix. The values changed, and the majors didn't:
+
+- `app/package.json`: `engine.io` and `engine.io-client` 7.5.15 → 7.5.16; `ethers` 8.23.2 → 8.23.4.
+- `app/frontend/package.json`: `@ethersproject/providers` 8.23.2 → 8.23.4; `engine.io-client` 7.5.15 → 7.5.16.
+
+Lockfile diff, `main` → branch: root has 3 `ws` entries (`engine.io/node_modules/ws` and `engine.io-client/node_modules/ws` 7.5.15 → 7.5.16, top-level `ws` 8.23.2 → 8.23.4). Frontend has 2 (`engine.io-client/node_modules/ws` 7.5.15 → 7.5.16, top-level `ws` 8.23.2 → 8.23.4). Nothing else moved.
+
+8.23.3 tightened WebSocket handshake validation, which is why the S6 check included a real upgrade, not only the polling handshake. The upgrade returned 101 (see the S6 checks under http-cache-semantics).
+
+**Release age.** ws 7.5.16 and 8.23.4: released 2026-12-18 (npm registry). 15 days old at adoption (2027-01-02).
+
+**Proof.** Before: run 53236742525, 4 ws rows (`ws@7.5.15` and `ws@8.23.2`, each for both CVEs). After: run 53240838995, triage passed (see above).
+
+### js-yaml 3.15.2 → 3.15.3: rule 3 (2027-01-02)
+
+**Finding.** CVE-2026-162278 (GHSA-2xrw-5p2q-h55j), High: heap exhaustion in `safeLoad` through alias fan-out. js-yaml is a direct root dependency (`^3.14.0`), and first-party code imports it in seven non-test files (grep, 2027-01-02): `server.ts`, `data/staticData.ts`, `routes/fileUpload.ts`, `routes/vulnCodeSnippet.ts`, `routes/vulnCodeFixes.ts`, `rsn/rsnUtil.ts` and `lib/scripts/lintConfig.ts`. Three test files under `test/` also import it; they aren't counted. The advisory concerns `safeLoad`. `data/staticData.ts` uses `safeLoad`. `routes/fileUpload.ts:109` uses `yaml.load` on uploaded YAML (the B2B YAML upload challenge). The advisory names only `safeLoad`, so this note doesn't claim the CVE reaches `yaml.load`. Not a build-tool parent, so it gates.
+
+**Fix.** `npm install js-yaml@3.15.3 --package-lock-only` with the D6 flags (`--ignore-scripts --no-audit --no-fund`) in the pinned installer image (D2). Exactly 3.15.3 and not 3.16.1, which `npm update` would pick under `^3.14.0`: 3.15.3 is the smallest fix. The range floor moves to `^3.15.3` in `app/package.json`.
+
+Lockfile diff (`app/package-lock.json`): top-level `node_modules/js-yaml` 3.15.2 → 3.15.3 and the root's declared range. Nothing else. Both 4.x copies (`@eslint/eslintrc`, `xmlbuilder2`) are js-yaml 4.3.2 and dev-only. The fix list includes 4.3.3, but Trivy doesn't report dev dependencies here, so they aren't in triage and are out of scope.
+
+**Release age.** js-yaml 3.15.3: released 2026-12-06 (npm registry). 27 days old at adoption (2027-01-02).
+
+**Proof.** Before: run 53236742525, 1 row (`js-yaml@3.15.2`, fixed 3.15.3). After: run 53240838995, triage passed (see above).
+
+### parse5 8.0.1 → 8.1.1: rule 3 (2027-01-02)
+
+**Finding.** CVE-2026-133245 (GHSA-wp8c-jm64-5g84), High: a crash on consecutive low surrogates. Frontend copy. It gates because `@angular/cdk` isn't in `BUILD_TOOL_PARENTS`, so the D7 exception doesn't apply.
+
+**Fix.** `npm update parse5` in `app/frontend` (D5), with the D6 flags. Every parent allows 8.1.1, so the lockfile changes in range. The update also moves the nested `entities` from 8.0.0 to 9.0.1, because parse5 8.1.1 needs `entities` ^9. `entities` 9 escapes `<` and `>` in attribute values, so the built `index.html` could change. S6 therefore checked the phase 8 D16 CSP hashes (below).
+
+Lockfile diff (`app/frontend/package-lock.json`): `node_modules/parse5` 8.0.1 → 8.1.1 and `parse5/node_modules/entities` 8.0.0 → 9.0.1. Nothing else.
+
+**Release age.** parse5 8.1.1: released 2026-11-07 (npm registry). 56 days old at adoption (2027-01-02).
+
+**Proof.** Before: run 53236742525, 1 row (`parse5@8.0.1`, fixed 8.1.1). After: run 53240838995, triage passed (see above). Local S6 CSP check: below.
+
+### http-cache-semantics 3.8.1 → 4.3.0: rule 3 (2027-01-02, D1)
+
+**Finding.** CVE-2026-93750 (GHSA-f27v-pv5m-c5g6): a `Vary: *` mismatch can serve one client's cached response to another. Trivy rates it High; GitLab rates it Medium 5.9. Chain: `download` 8.0.0 → `got` 8.3.2 → `cacheable-request` 2.1.4, which pins `http-cache-semantics` 3.8.1 exactly. 3.8.1 is the last 3.x, and the only fix is 4.3.0. `download` 8.0.0 is the latest release, so upgrading the parent isn't an option. First-party use: `downloadToFile` in `app/lib/utils.ts`, with 5 call sites that fetch the configured image URLs at startup. Gates under rule 3 because a fix is listed and the package is in production.
+
+**Fix.** The user chose an override across the major over a waiver (D1). `app/package.json` gets `"cacheable-request": { "http-cache-semantics": "4.3.0" }`. A waiver would accept the CVE; the override fixes it.
+
+Lockfile diff (`app/package-lock.json`): top-level `node_modules/http-cache-semantics` 3.8.1 → 4.3.0. The two nested 4.3.0 copies (`make-fetch-happen/` and `sqlite3/`) are removed because they dedupe into the top-level one. 3.8.1 is gone from both lockfiles.
+
+The risk is a major crossed under an exact pin, and behaviour in 4.x is untested. Research checked that every method `cacheable-request` 2.1.4 calls exists in 4.3.0, and 4.3.0 is still CommonJS. There is no 4.x changelog to read. S6 tested the library API directly (below).
+
+**Waiver removed.** `vuln:CVE-2022-25881:http-cache-semantics:3.8.1` (`triage/waivers.yaml`, previously lines 91-94) is removed. It matched only 3.8.1, which is gone, so it would match nothing and would show as a stale-waiver warning.
+
+**Release age.** http-cache-semantics 4.3.0: released 2026-10-04 (npm registry). 90 days old at adoption (2027-01-02).
+
+**S6 checks (2027-01-02, branch head, before the CI run).** What ran locally, what ran in CI, and what didn't:
+
+- **Run locally:**
+  - Image rebuilt. HTTP 200 on `127.0.0.1:3001`.
+  - socket.io polling handshake returned 200 (`0{"sid":…}`); the WebSocket upgrade returned 101 Switching Protocols (the ws change).
+  - The inline script in the built `index.html` still hashes to `sha256-2ADpmZIga9zdrCfzZ7IWyavasltpcKCkxomklfMTCG0=`, which is in the CSP (the parse5 / entities 9 change).
+  - An offline `node -e` script in the built image resolved `http-cache-semantics` 4.3.0 from `cacheable-request` and ran the 8 calls `cacheable-request` 2.1.4 makes, with no errors:
+    1. `new CachePolicy`, once with a `vary: *` response and once with a plain one;
+    2. `storable`;
+    3. `satisfiesWithoutRevalidation`;
+    4. `responseHeaders`;
+    5. `revalidationHeaders`;
+    6. `timeToLive`;
+    7. `toObject` / `fromObject` round trip;
+    8. `revalidatedPolicy`.
+
+    Results: the `vary: *` response is storable (true) but `satisfiesWithoutRevalidation` is false and `timeToLive` is 0. The plain response satisfies (true) with a TTL of about 60 s. `revalidatedPolicy` reports `modified: true`.
+- **Run in CI, not locally:** Trivy 0.75.0 image and fs scans, and triage. PR #21 run 53240838995 used the pinned Trivy 0.75.0 with a fresh DB, and triage passed (exit 0). This replaced the plan's local Trivy scans and local triage on CI artifacts.
+- **Not run:** the stdlib image-vs-lockfile package check. The Dockerfile's `npm ci --omit=dev` installs exactly the lockfile, and the CI build succeeded, so the check would add little. It is recorded as not run.
+
+**Limitation.** Startup logs show no download at all, so the default config never calls `downloadToFile`. The real `got` / `cacheable-request` fetch path isn't exercised. Only the library API was tested. The CI run is the only end-to-end check of the gate.
+
+**Cooldown risk (trivy-drift-2026-12 D7).** Release ages at adoption (2027-01-02, npm registry dates):
+
+- ws 7.5.16 and 8.23.4 (2026-12-18): 15 days.
+- vite 8.1.7 (2026-11-09): 54 days.
+- parse5 8.1.1 (2026-11-07): 56 days.
+- js-yaml 3.15.3 (2026-12-06): 27 days.
+- http-cache-semantics 4.3.0 (2026-10-04): 90 days.
+
+A recent release can carry a regression a fresh scan doesn't show. The S6 checks cover the runtime paths listed above. They don't cover the whole app.
+
+**Proof.** Before: run 53236742525, 1 row (`http-cache-semantics@3.8.1`, fixed 4.3.0). After: run 53240838995, triage passed (see above).
+
+**Lesson.** A parent that pins a version exactly (`cacheable-request` → `http-cache-semantics` 3.8.1, `@angular/build` → `vite` 8.1.5) can't be fixed by an in-range update. Either an override or a fix in the parent is needed. Also, a waiver can only match the version it names. When the version is gone, the waiver is dead, and should be removed with the fix.

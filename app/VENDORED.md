@@ -199,10 +199,15 @@ Dependencies stay at their 2026-08 versions until deliberately updated (a phase 
 
 ### Changed: ws overrides in both package.json files (trivy drift 2026-12, D4)
 
-- `app/package.json`: the first `overrides` key in this file, with `"engine.io": { "ws": "7.5.15" }`,
-  `"engine.io-client": { "ws": "7.5.15" }` and `"ethers": { "ws": "8.23.2" }`.
-- `app/frontend/package.json`: added `"@ethersproject/providers": { "ws": "8.23.2" }` and
-  `"engine.io-client": { "ws": "7.5.15" }` to the existing `overrides`.
+- `app/package.json`: the first `overrides` key in this file, with `"engine.io": { "ws": "7.5.16" }`,
+  `"engine.io-client": { "ws": "7.5.16" }` and `"ethers": { "ws": "8.23.4" }`.
+- `app/frontend/package.json`: added `"@ethersproject/providers": { "ws": "8.23.4" }` and
+  `"engine.io-client": { "ws": "7.5.16" }` to the existing `overrides`.
+- Updated 2027-01-02 (CVE-2026-162250 and CVE-2026-162251, High, DoS): all five override values moved
+  to the patched versions, 7.5.15 → 7.5.16 and 8.23.2 → 8.23.4, within the same majors. The parents
+  pin `ws` exactly or with `~7.4.2`, so only the overrides could move them. The lockfile refresh
+  below describes the 2026-12 state, before this update. See `docs/findings/trivy.md` (CVE fixes,
+  January 2027).
 - Both lockfiles were then refreshed in each directory, with the pinned `node:24.24.0-trixie`
   container and `--ignore-scripts`:
 
@@ -223,3 +228,43 @@ Dependencies stay at their 2026-08 versions until deliberately updated (a phase 
   followed by an early disconnect, otherwise crashes the process with an unhandled ECONNRESET. The
   finding stays in the report and is waived until 2027-01-16 (`triage/waivers.yaml`); the real fix is
   engine.io >= 6.6.12 via socket.io 4, deferred (phase 8 D15). Commit f5a45f2.
+
+### Changed: vite override in the frontend (CVE-2026-140097, KEV, 2027-01)
+
+- `frontend/package.json` `overrides`: added `"vite": "8.1.7"`, a global override rather than one
+  scoped under `@angular/build`.
+- `frontend/package-lock.json`: vite 8.1.5 → 8.1.7; nested `rolldown` 1.1.5 → 1.1.8 with its 15
+  `@rolldown/binding-*` entries; a new nested `vite/node_modules/@napi-rs/wasm-runtime` 1.1.6.
+- Why: CVE-2026-140097 (Critical) is in CISA KEV, and triage rule 2 gates it even for build tooling.
+  `@angular/build` 22.1.x pins vite 8.1.5 exactly, so only a global override moves it. See
+  `docs/findings/trivy.md` (CVE fixes, January 2027). Commit 1acc8d1.
+
+### Changed: js-yaml 3.15.3 (CVE-2026-162278, 2027-01)
+
+- `package.json`: `js-yaml` range `^3.14.0` → `^3.15.3`.
+- `package-lock.json`: js-yaml 3.15.2 → 3.15.3, and nothing else. The 4.x copies under other
+  packages are unchanged.
+- Why: CVE-2026-162278 (High, `safeLoad` heap exhaustion). js-yaml is a direct dependency. The
+  advisory names `safeLoad`: `data/staticData.ts` uses `safeLoad`, and the YAML upload route
+  (`routes/fileUpload.ts:109`) calls `yaml.load`, which the advisory doesn't name. 3.15.3 is the smallest
+  fixing version; `npm update` would have picked 3.16.1 under the old range. See
+  `docs/findings/trivy.md` (CVE fixes, January 2027). Commit 3fbde05.
+
+### Changed: parse5 8.1.1 in the frontend lockfile (CVE-2026-133245, 2027-01)
+
+- `frontend/package-lock.json`: parse5 8.0.1 → 8.1.1, and its nested `entities` 8.0.0 → 9.0.1. No
+  `package.json` change: every parent already allows 8.1.1.
+- Why: CVE-2026-133245 (High, crash on consecutive low surrogates). entities 9 escapes `<` and `>`
+  in attribute values, so the build's inline script hash was checked against the phase 8 CSP on
+  2027-01-02 (it still matches). See `docs/findings/trivy.md` (CVE fixes, January 2027). Commit 8fe90e4.
+
+### Changed: http-cache-semantics override for cacheable-request (CVE-2026-93750, 2027-01)
+
+- `package.json` `overrides`: added `"cacheable-request": { "http-cache-semantics": "4.3.0" }`.
+- `package-lock.json`: top-level `http-cache-semantics` 3.8.1 → 4.3.0. The two nested 4.3.0 copies
+  (under `make-fetch-happen` and `sqlite3`) dedupe into it, and 3.8.1 is gone.
+- Why: CVE-2026-93750 (High, `Vary: *` cache mismatch) is in `cacheable-request` 2.1.4's pinned
+  dependency, and 4.3.0 is the only fix. This crosses a major version under an exact pin, so it's
+  checked at the library API level only (see `docs/findings/trivy.md`). The startup download path
+  isn't exercised by the default config. The waiver `vuln:CVE-2022-25881:http-cache-semantics:3.8.1`
+  was removed from `triage/waivers.yaml` because 3.8.1 no longer exists. Commit 9b3c94f.
