@@ -98,10 +98,10 @@
       "zod": "^4.6.6"
     },
     "@ethersproject/providers": {
-      "ws": "8.23.2"
+      "ws": "8.23.4"
     },
     "engine.io-client": {
-      "ws": "7.5.15"
+      "ws": "7.5.16"
     }
   },
   "allowScripts": {
