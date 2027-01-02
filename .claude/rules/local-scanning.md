@@ -74,7 +74,7 @@ Notes for Linux:
 
 ## Manual bumps (not in Dependabot)
 
-Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` (except Node majors, ignored by phase 9 D20) and `triage/requirements.txt` (see `.github/dependabot.yml`). The items below are bumped by hand: Dependabot either can't see them or is told to ignore them. Check them by hand, e.g. when a Dependabot PR lands. The `<ver>` placeholders in the commands above are not pins: use the values from `security.yml`. To list every image pin: `grep -n '@sha256:' .github/workflows/security.yml`.
+Dependabot covers the GitHub Actions SHAs, `app/Dockerfile` (except Node majors, ignored by phase 9 D20), `triage/requirements.txt` and `advisor/requirements.txt` (see `.github/dependabot.yml`). The items below are bumped by hand: Dependabot either can't see them or is told to ignore them. Check them by hand, e.g. when a Dependabot PR lands. The `<ver>` placeholders in the commands above are not pins: use the values from `security.yml`. To list every image pin: `grep -n '@sha256:' .github/workflows/security.yml`.
 
 | Item | Pinned in | New version | Re-verify digest |
 |---|---|---|---|

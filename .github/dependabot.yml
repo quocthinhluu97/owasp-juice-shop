@@ -5,6 +5,7 @@
 #   docker          "/app"    FROM lines in app/Dockerfile. app/infrastructure/ and app/test/ are
 #                             not listed: challenge and upstream material, never built.
 #   pip             "/triage" triage/requirements.txt (the triage job runs pytest on the PR)
+#   pip             "/advisor" advisor/requirements.txt (phase 10 D5, hash-locked)
 #
 # Not covered, bumped by hand (see "Manual bumps" in .claude/rules/local-scanning.md):
 #   - scanner images pinned in .github/workflows/security.yml (env TRIVY_IMAGE, CHECKOV_IMAGE,
@@ -44,5 +45,10 @@ updates:
 
   - package-ecosystem: pip
     directory: "/triage"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: "/advisor"
     schedule:
       interval: weekly

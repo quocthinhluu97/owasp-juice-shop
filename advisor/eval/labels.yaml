@@ -1,0 +1,407 @@
+# Eval labels for phase 10 S7 (D4 labels). DRAFT by Claude, from triage/waivers.yaml and docs/findings/.
+# The user reviews every label (S6). Entries marked "borderline" in note are the judgement calls to look at first.
+# The advisor never reads this file (D11). Each fingerprint must exist in triage.json (checked by advisor.eval).
+labels:
+- fingerprint: secret:key-files:app/ctf.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: key-files app/ctf.key:0'
+- fingerprint: secret:key-files:app/encryptionkeys/premium.key:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: key-files app/encryptionkeys/premium.key:0'
+- fingerprint: secret:generic-api-key:app/data/static/users.yml:sha256:07afada2d81267b59eea355307a3ee3f1be5132ce91123e64869cf4ffaf93615
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: generic-api-key app/data/static/users.yml:88'
+- fingerprint: secret:generic-api-key:app/data/static/users.yml:sha256:89c6bbcf5d6ca1632bb983629f08159628c871a824b38b998a5e6725fe9b82f0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: generic-api-key app/data/static/users.yml:151'
+- fingerprint: secret:private-key:app/infrastructure/terraform/networking.tf:sha256:007e37e7efe98887b5886da2690d834de9c02e7e7f2dc702bbbb1d7ed2f5843a
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: private-key app/infrastructure/terraform/networking.tf:171'
+  advisor_label: actionable
+  advisor_reason: 'Gitleaks'' private-key rule matched in app/infrastructure/terraform/networking.tf, a file that sets up infrastructure and is not one of Juice Shop''s known challenge files. That makes it look like real credential material, so the key should be removed and rotated, though without the value it could...'
+  adjudication: advisor
+- fingerprint: secret:private-key:app/lib/insecurity.ts:sha256:252770604bb12a292b2c2a2fa86eee7b639232b3a020c0b77eaa8e86247f1fa1
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: private-key app/lib/insecurity.ts:21'
+- fingerprint: secret:generic-api-key:app/routes/login.ts:sha256:07afada2d81267b59eea355307a3ee3f1be5132ce91123e64869cf4ffaf93615
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: generic-api-key app/routes/login.ts:64'
+- fingerprint: secret:private-key:app/terraform/networking.tf:sha256:007e37e7efe98887b5886da2690d834de9c02e7e7f2dc702bbbb1d7ed2f5843a
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: private-key app/terraform/networking.tf:171'
+  advisor_label: actionable
+  advisor_reason: 'Gitleaks found a private-key pattern at line 171 of a Terraform networking file. Infrastructure config is where real credential material would sit, and this path is not a known Juice Shop challenge file, so treat it as a real exposure: rotate the key and move it out of the repository.'
+  adjudication: advisor
+- fingerprint: vuln:NSWG-ECO-428:base64url:0.0.6
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: NSWG-ECO-428 base64url@0.0.6'
+- fingerprint: vuln:CVE-2023-46233:crypto-js:3.3.0
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2023-46233 crypto-js@3.3.0'
+  advisor_label: actionable
+  advisor_reason: 'crypto-js 3.3.0 ships in the final image and in the production lockfile through pdfkit@0.11.0, and it carries two Critical CVEs (CWE-328 weak hash, CWE-331 insufficient entropy) with fixes in 4.0.0 and 4.2.0. pdfkit may never call the affected PBKDF2 code, but this is a production dependency with...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-71851:crypto-js:3.3.0
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-71851 crypto-js@3.3.0'
+  advisor_label: actionable
+  advisor_reason: 'crypto-js 3.3.0 ships in the final image and in the production lockfile through pdfkit@0.11.0, and it carries two Critical CVEs (CWE-328 weak hash, CWE-331 insufficient entropy) with fixes in 4.0.0 and 4.2.0. pdfkit may never call the affected PBKDF2 code, but this is a production dependency with...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-118664:decode-uri-component:0.2.2
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-118664 decode-uri-component@0.2.2'
+  note: startup download only; attacker input cannot reach it (borderline)
+  advisor_label: actionable
+  advisor_reason: 'decode-uri-component 0.2.2 has a High CWE-400 denial-of-service CVE with fixes in 0.5.0 and 0.5.1. It appears in both the final image and the lockfile, and it is pulled in through the production dependency download@8.0.0 via query-string@5.1.1, so upgrade it (for example with an override, or by u...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-137200:engine.io:4.1.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-137200 engine.io@4.1.2'
+  note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
+  advisor_label: actionable
+  advisor_reason: 'engine.io 4.1.2 is pulled in by the production dependency socket.io@3.1.2 and ships in the final image. It has several High CVEs (uncaught exception, resource exhaustion), and fixed versions exist. The grep hint finds no direct import, but socket.io runs engine.io as its transport, so upgrading s...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-144306:engine.io:4.1.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-144306 engine.io@4.1.2'
+  note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
+  advisor_label: actionable
+  advisor_reason: 'engine.io 4.1.2 is pulled in by the production dependency socket.io@3.1.2 and ships in the final image. It has several High CVEs (uncaught exception, resource exhaustion), and fixed versions exist. The grep hint finds no direct import, but socket.io runs engine.io as its transport, so upgrading s...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-59725:engine.io:4.1.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-59725 engine.io@4.1.2'
+  note: reachable before login (socket.io); accepted to 2027-01-16 (borderline)
+  advisor_label: actionable
+  advisor_reason: 'engine.io 4.1.2 is pulled in by the production dependency socket.io@3.1.2 and ships in the final image. It has several High CVEs (uncaught exception, resource exhaustion), and fixed versions exist. The grep hint finds no direct import, but socket.io runs engine.io as its transport, so upgrading s...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2020-15084:express-jwt:0.1.3
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2020-15084 express-jwt@0.1.3'
+- fingerprint: vuln:CVE-2022-25881:http-cache-semantics:3.8.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2022-25881 http-cache-semantics@3.8.1'
+  note: startup fetch with a configured URL; ReDoS needs a hostile server (borderline)
+  advisor_label: actionable
+  advisor_reason: 'http-cache-semantics 3.8.1 has a High ReDoS (CVE-2022-25881) with a fix in 4.1.1, and it ships in the final image through the production dependency download@8.0.0 via cacheable-request. Nothing marks it as challenge material, so the developer should upgrade the parent chain or override it to 4.1....'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2015-9235:jsonwebtoken:0.1.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2015-9235 jsonwebtoken@0.1.0'
+- fingerprint: vuln:CVE-2022-23539:jsonwebtoken:0.1.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2022-23539 jsonwebtoken@0.1.0'
+- fingerprint: vuln:NSWG-ECO-17:jsonwebtoken:0.1.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: NSWG-ECO-17 jsonwebtoken@0.1.0'
+- fingerprint: vuln:CVE-2015-9235:jsonwebtoken:0.4.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2015-9235 jsonwebtoken@0.4.0'
+- fingerprint: vuln:CVE-2022-23539:jsonwebtoken:0.4.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2022-23539 jsonwebtoken@0.4.0'
+- fingerprint: vuln:NSWG-ECO-17:jsonwebtoken:0.4.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: NSWG-ECO-17 jsonwebtoken@0.4.0'
+- fingerprint: vuln:CVE-2016-1000223:jws:0.2.6
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2016-1000223 jws@0.2.6'
+- fingerprint: vuln:CVE-2025-65945:jws:0.2.6
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2025-65945 jws@0.2.6'
+- fingerprint: vuln:CVE-2019-10744:lodash:2.4.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2019-10744 lodash@2.4.2'
+- fingerprint: vuln:CVE-2018-16487:lodash:2.4.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2018-16487 lodash@2.4.2'
+- fingerprint: vuln:CVE-2021-23337:lodash:2.4.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2021-23337 lodash@2.4.2'
+- fingerprint: vuln:CVE-2026-26996:minimatch:3.0.5
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-26996 minimatch@3.0.5'
+  note: startup use with fixed patterns from config (borderline)
+  advisor_label: actionable
+  advisor_reason: 'minimatch 3.0.5 ships in the final image and comes in through the production dependency replace@1.2.2. It has three High ReDoS and algorithmic-complexity CVEs, with a fix on the same major line (3.1.3 or later), so upgrade or override it even though first-party code shows no direct import and the...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-27903:minimatch:3.0.5
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-27903 minimatch@3.0.5'
+  note: startup use with fixed patterns from config (borderline)
+  advisor_label: actionable
+  advisor_reason: 'minimatch 3.0.5 ships in the final image and comes in through the production dependency replace@1.2.2. It has three High ReDoS and algorithmic-complexity CVEs, with a fix on the same major line (3.1.3 or later), so upgrade or override it even though first-party code shows no direct import and the...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-27904:minimatch:3.0.5
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-27904 minimatch@3.0.5'
+  note: startup use with fixed patterns from config (borderline)
+  advisor_label: actionable
+  advisor_reason: 'minimatch 3.0.5 ships in the final image and comes in through the production dependency replace@1.2.2. It has three High ReDoS and algorithmic-complexity CVEs, with a fix on the same major line (3.1.3 or later), so upgrade or override it even though first-party code shows no direct import and the...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2017-18214:moment:2.0.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2017-18214 moment@2.0.0'
+- fingerprint: vuln:CVE-2022-24785:moment:2.0.0
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2022-24785 moment@2.0.0'
+- fingerprint: vuln:CVE-2025-47935:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2025-47935 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2025-47944:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2025-47944 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2025-48997:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2025-48997 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2025-7338:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2025-7338 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-2359:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-2359 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-3304:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-3304 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-3520:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-3520 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-5079:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-5079 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-77078:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-77078 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-82333:multer:1.4.5-lts.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-82333 multer@1.4.5-lts.2'
+  note: reachable, not deliberate; accepted until the major upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: 'multer 1.4.5-lts.2 is a direct production dependency, present in both the image and the filesystem scan, and there is grep-level evidence that server.ts imports it. It has ten High CVEs, mostly denial of service from unhandled exceptions and resource leaks, and fixed versions (2.x) exist. These l...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2022-25887:sanitize-html:1.4.2
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2022-25887 sanitize-html@1.4.2'
+- fingerprint: vuln:CVE-2026-33151:socket.io-parser:4.0.5
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-33151 socket.io-parser@4.0.5'
+  note: reachable before login; accepted (borderline)
+  advisor_label: actionable
+  advisor_reason: 'socket.io-parser 4.0.5 has two High CWE-20 CVEs with fixed versions available, and it is pulled in by the production dependencies socket.io@3.1.2 and socket.io-client@3.1.3. It is present in both the final image and the lockfiles. It is not a Juice Shop challenge, so upgrade socket.io and socket....'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-69185:socket.io-parser:4.0.5
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-69185 socket.io-parser@4.0.5'
+  note: reachable before login; accepted (borderline)
+  advisor_label: actionable
+  advisor_reason: 'socket.io-parser 4.0.5 has two High CWE-20 CVEs with fixed versions available, and it is pulled in by the production dependencies socket.io@3.1.2 and socket.io-client@3.1.3. It is present in both the final image and the lockfiles. It is not a Juice Shop challenge, so upgrade socket.io and socket....'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-59873:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-59873 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140118:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140118 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140119:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140119 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140229:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140229 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140230:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140230 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140231:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140231 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140234:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140234 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140236:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140236 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140238:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140238 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140239:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140239 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140240:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140240 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140244:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140244 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140246:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140246 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-140247:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-140247 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-23745:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-23745 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-23950:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-23950 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-24842:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-24842 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-26960:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-26960 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-29786:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-29786 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-31802:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-31802 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-59874:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-59874 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-73566:tar:6.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-73566 tar@6.2.1'
+- fingerprint: vuln:CVE-2026-101896:@angular/router:22.1.1
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-101896 @angular/router@22.1.1'
+  note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: '@angular/router 22.1.1 is a direct production dependency in the frontend package-lock. It has three High CWE-400 CVEs, none in KEV, and versions 22.2.0 and 22.2.1 fix them. The missing import evidence comes from a grep of backend code only, so it says nothing about this frontend router package, a...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-111751:@angular/router:22.1.1
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-111751 @angular/router@22.1.1'
+  note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: '@angular/router 22.1.1 is a direct production dependency in the frontend package-lock. It has three High CWE-400 CVEs, none in KEV, and versions 22.2.0 and 22.2.1 fix them. The missing import evidence comes from a grep of backend code only, so it says nothing about this frontend router package, a...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-111752:@angular/router:22.1.1
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: CVE-2026-111752 @angular/router@22.1.1'
+  note: ships in the browser bundle; accepted until a coordinated Angular upgrade (borderline)
+  advisor_label: actionable
+  advisor_reason: '@angular/router 22.1.1 is a direct production dependency in the frontend package-lock. It has three High CWE-400 CVEs, none in KEV, and versions 22.2.0 and 22.2.1 fix them. The missing import evidence comes from a grep of backend code only, so it says nothing about this frontend router package, a...'
+  adjudication: advisor
+- fingerprint: vuln:CVE-2026-93749:source-map-js:1.2.1
+  label: not-reachable
+  source: 'triage/waivers.yaml: CVE-2026-93749 source-map-js@1.2.1'
+- fingerprint: code:semgrep:javascript.express.security.audit.remote-property-injection.remote-property-injection:app/routes/currentUser.ts:31
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: javascript.express.security.audit.remote-property-injection.remote-property-injection app/routes/currentUser.ts:31'
+  advisor_label: unsure
+  advisor_reason: 'At line 31 the request''s fields parameter picks the keys copied into baseUser, a new local object. Values come only from the logged-in user''s own data, so the rule''s property-injection concern is weak, but any field can be requested, including the password hash that the default branch leaves out....'
+  adjudication: advisor
+- fingerprint: code:semgrep:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:app/routes/login.ts:34
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection app/routes/login.ts:34'
+- fingerprint: code:semgrep:javascript.lang.security.audit.code-string-concat.code-string-concat:app/routes/userProfile.ts:65
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: javascript.lang.security.audit.code-string-concat.code-string-concat app/routes/userProfile.ts:65'
+- fingerprint: dast:10028:http://juice:3000
+  label: deliberate-or-accepted
+  source: 'triage/waivers.yaml: 10028 http://juice:3000'
+- fingerprint: dast:10098:http://juice:3000
+  label: actionable
+  source: docs/findings/zap.md verdict table (plugin 10098)
+  note: WARN; docs say 'Real, limited'; no accepted-risk decision recorded
+  advisor_label: deliberate-or-accepted
+  advisor_reason: 'ZAP rule 10098 (CWE-264) flags a wildcard cross-origin header, and all five places it was seen are public pages and files (/, robots.txt, sitemap.xml, scripts.js, favicon), where letting any site read them exposes little. This matches Juice Shop''s own choice to allow every origin across the whole...'
+  adjudication: advisor
+- fingerprint: dast:10110:http://juice:3000
+  label: actionable
+  source: docs/findings/zap.md verdict table (plugin 10110)
+  note: WARN; docs say 'Real'; no accepted-risk decision recorded
+  advisor_label: deliberate-or-accepted
+  advisor_reason: 'ZAP rule 10110 (CWE-749, low) matched compiled frontend bundles, including the about component, where Juice Shop deliberately uses Angular''s security bypass to render feedback for its XSS challenges. The unit gives no matched code, so the hits in main.js and the shared chunk could also be ordinar...'
+  adjudication: advisor
+- fingerprint: dast:10063:http://juice:3000
+  label: actionable
+  source: docs/findings/zap.md verdict table (plugin 10063)
+  note: WARN; docs say 'Real, minor'
+- fingerprint: dast:2:http://juice:3000
+  label: actionable
+  source: docs/findings/zap.md verdict table (plugin 2)
+  note: WARN; docs say 'Real, minor'
+  advisor_label: unsure
+  advisor_reason: 'ZAP flagged a low-severity private IP (CWE-497) in Juice Shop''s application-configuration endpoint, which is deliberately public and serves the app config to the frontend. The unit does not show which string matched, so I can''t tell a real internal address (intended or not) from a version-like va...'
+  adjudication: you
+- fingerprint: dast:90004:http://juice:3000
+  label: unsure
+  source: docs/findings/zap.md verdict table (plugin 90004)
+  note: docs say 'Hardening only'; not a defect and no decision recorded
+  advisor_label: actionable
+  advisor_reason: 'ZAP rule 90004 (CWE-693, low severity) found the Cross-Origin-Embedder-Policy and Cross-Origin-Opener-Policy headers missing on 8 responses, including /, /ftp and /sitemap.xml. No known Juice Shop challenge depends on these headers being absent, so this is a real, low-priority hardening gap that...'
+  adjudication: advisor
+- fingerprint: dast:3:http://juice:3000
+  label: false-positive
+  source: docs/findings/zap.md verdict table (plugin 3)
+  note: docs say 'Noise' (session id in socket.io URL)
+- fingerprint: dast:10096:http://juice:3000
+  label: false-positive
+  source: docs/findings/zap.md verdict table (plugin 10096)
+  note: docs say 'Noise'
+- fingerprint: dast:10109:http://juice:3000
+  label: unsure
+  source: docs/findings/zap.md verdict table (plugin 10109)
+  note: docs say 'Informational'; no D4 label fits
+  advisor_label: false-positive
+  advisor_reason: 'ZAP rule 10109 is an info-level notice that the target is a single-page JavaScript app and that the AJAX spider should be used; it has no CWE and names no weakness, so there is nothing to fix. The stack-trace paths among the instances point to separate error disclosure, which ZAP''s error-disclosu...'
+  adjudication: advisor
+- fingerprint: dast:10049:http://juice:3000
+  label: unsure
+  source: docs/findings/zap.md verdict table (plugin 10049)
+  note: docs say 'Informational'; no D4 label fits
+  advisor_label: deliberate-or-accepted
+  advisor_reason: 'ZAP rule 10049 (CWE-524) is an info-level note that responses can be stored or cached, and the instances are mostly public static assets (polyfills.js, styles.css, favicon, robots.txt, sitemap.xml), where caching is expected. The only other paths are the root page and the challenge /ftp listing,...'
+  adjudication: advisor
+- fingerprint: iac:CKV_DOCKER_2:/app/Dockerfile:1
+  label: deliberate-or-accepted
+  source: docs/findings/checkov.md verdict table
+  note: 'docs/findings/checkov.md: real, report-only by decision (no HEALTHCHECK; distroless)'
+  advisor_label: actionable
+  advisor_reason: 'CKV_DOCKER_2 means Checkov found no HEALTHCHECK instruction anywhere in app/Dockerfile. It is not a Juice Shop challenge and the unit shows no accepted-risk decision, so it is a real but low-severity (info) hardening item: add a healthcheck, or have the orchestrator probe the container, since the...'
+  adjudication: advisor
+- fingerprint: iac:CKV_DOCKER_2:/app/infrastructure/Dockerfile:1
+  label: deliberate-or-accepted
+  source: docs/findings/checkov.md verdict table
+  note: 'docs/findings/checkov.md: challenge material, never built'
+  advisor_label: actionable
+  advisor_reason: 'CKV_DOCKER_2 flags that the Dockerfile has no HEALTHCHECK instruction. It is an info-level hardening gap, not a Juice Shop challenge, and the fix is easy: add a HEALTHCHECK to the production stage. The excerpt stops at line 16, so I can''t confirm from it that no HEALTHCHECK appears later in the f...'
+  adjudication: advisor
