@@ -194,6 +194,8 @@ Goal: the pipeline itself is hard to abuse (`ci-workflows.md`).
 
 Interlude (blocks phase 9 PR #8): [Trivy DB drift fix](trivy-drift-2026-12.md), ✅ done 2026-12-12 (PR #9)
 
+Interlude (blocks PR #20, phase 10): [CVE fixes, January 2027](cve-fixes-2027-01.md), ▶ in progress: S1-S7 done, PR #21 green (run 53240838995); S8 review
+
 **Close-out (2026-12-13):** merged to `main` via PR #8 (`2b94f28`). First `main` run 49103338624 green. Code scanning live on `main`: 38 open alerts (Semgrep OSS, checkov, zizmor). Dependabot live: 3 ecosystems. The follow-up PR on branch `phase-9-followup` adds D20 (Dependabot ignores Node semver-major bumps for `app/Dockerfile`, because PR #10 bumped only the installer stage) and the post-merge results in `pipeline-hardening.md`. S10 is done: CI run 49105142082 success, PR #10 closed.
 
 **Open follow-up:** ZAP Client Spider coverage of the 10028 open-redirect link.
